@@ -50,6 +50,10 @@ enum Landmark {
         return "seen_" + templateId.getPath();
     }
 
+    boolean containsStagePosition(BlockPos pos) {
+        return bounds.isInside(pos) || bounds.isInside(pos.below());
+    }
+
     static Landmark at(ServerLevel level, BlockPos pos, BlockState currentState) {
         for (Landmark landmark : ALL) {
             if (landmark.bounds.isInside(pos)

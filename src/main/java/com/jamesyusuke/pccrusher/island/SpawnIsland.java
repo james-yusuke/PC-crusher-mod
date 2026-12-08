@@ -1,6 +1,7 @@
 package com.jamesyusuke.pccrusher.island;
 
 import com.jamesyusuke.pccrusher.ExampleMod;
+import com.jamesyusuke.pccrusher.boss.BossEncounters;
 import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -19,7 +20,7 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 public final class SpawnIsland {
-    static final int SURFACE_Y = 367;
+    public static final int SURFACE_Y = 367;
     private static final String SAVE_ID = ExampleMod.MODID + "_spawn_island";
     private static final Set<ServerLevel> ISLAND_WORLDS = Collections.synchronizedSet(
             Collections.newSetFromMap(new WeakHashMap<>()));
@@ -33,12 +34,17 @@ public final class SpawnIsland {
 
     public static void register(IEventBus modBus) {
         FEATURES.register(modBus);
+        BossEncounters.register(modBus);
+        StageEnemy.register(modBus);
         NeoForge.EVENT_BUS.addListener(SpawnIsland::onLevelLoad);
         NeoForge.EVENT_BUS.addListener(SpawnIsland::createSpawn);
         NeoForge.EVENT_BUS.addListener(LandmarkProgress::onPlayerTick);
+        NeoForge.EVENT_BUS.addListener(StageMobs::tickLevel);
+        NeoForge.EVENT_BUS.addListener(StageMobs::filterSpawnPosition);
+        NeoForge.EVENT_BUS.addListener(StageMobs::filterJoiningEnemy);
     }
 
-    static boolean isEnabled(ServerLevel level) {
+    public static boolean isEnabled(ServerLevel level) {
         return ISLAND_WORLDS.contains(level);
     }
 

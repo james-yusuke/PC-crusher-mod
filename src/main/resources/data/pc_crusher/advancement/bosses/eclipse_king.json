@@ -1,0 +1,20 @@
+{
+  "parent": "pc_crusher:bosses/forge_warden",
+  "display": {
+    "icon": {
+      "id": "minecraft:crying_obsidian"
+    },
+    "title": {
+      "translate": "advancements.pc_crusher.bosses.eclipse_king.title"
+    },
+    "description": {
+      "translate": "advancements.pc_crusher.bosses.eclipse_king.description"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "defeat": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

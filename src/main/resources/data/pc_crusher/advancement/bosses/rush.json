@@ -1,0 +1,20 @@
+{
+  "parent": "pc_crusher:bosses/eclipse_king",
+  "display": {
+    "icon": {
+      "id": "minecraft:nether_star"
+    },
+    "title": {
+      "translate": "advancements.pc_crusher.bosses.rush.title"
+    },
+    "description": {
+      "translate": "advancements.pc_crusher.bosses.rush.description"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "defeat": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

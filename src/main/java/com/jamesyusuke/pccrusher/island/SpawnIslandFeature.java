@@ -1,5 +1,6 @@
 package com.jamesyusuke.pccrusher.island;
 
+import com.jamesyusuke.pccrusher.boss.BossArena;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
@@ -32,14 +33,12 @@ final class SpawnIslandFeature extends Feature<NoneFeatureConfiguration> {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int x = chunk.getMinBlockX(); x <= chunk.getMaxBlockX(); x++) {
             for (int z = chunk.getMinBlockZ(); z <= chunk.getMaxBlockZ(); z++) {
-                double dx = (double) x / RADIUS_X;
-                double dz = (double) z / RADIUS_Z;
-                double edge = 1 - dx * dx - dz * dz + 0.025 * Mth.sin(x * 0.07F) * Mth.sin(z * 0.06F);
+                double edge = islandEdge(x, z);
                 if (edge <= 0) {
                     continue;
                 }
 
-                level.setBlock(pos.set(x, SpawnIsland.SURFACE_Y, z), Blocks.GRASS_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+                level.setBlock(pos.set(x, SpawnIsland.SURFACE_Y, z), BossArena.surfaceAt(x, z).defaultBlockState(), Block.UPDATE_CLIENTS);
                 int depth = 2 + Mth.floor(36 * Math.sqrt(edge));
                 for (int down = 1; down <= depth; down++) {
                     Block block = down <= 3 ? Blocks.DIRT : Blocks.STONE;
@@ -53,5 +52,16 @@ final class SpawnIslandFeature extends Feature<NoneFeatureConfiguration> {
             landmark.placeInChunk(level, chunk);
         }
         return placed;
+    }
+
+    static boolean isInIslandSpawnZone(BlockPos pos) {
+        // Include the air beside the island, while leaving normal spawning on the terrain below.
+        return pos.getY() >= SpawnIsland.SURFACE_Y - 40 && islandEdge(pos.getX(), pos.getZ()) > -0.16;
+    }
+
+    private static double islandEdge(int x, int z) {
+        double dx = (double) x / RADIUS_X;
+        double dz = (double) z / RADIUS_Z;
+        return 1 - dx * dx - dz * dz + 0.025 * Mth.sin(x * 0.07F) * Mth.sin(z * 0.06F);
     }
 }

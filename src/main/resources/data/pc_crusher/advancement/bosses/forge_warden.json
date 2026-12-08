@@ -1,0 +1,20 @@
+{
+  "parent": "pc_crusher:bosses/winterblade",
+  "display": {
+    "icon": {
+      "id": "minecraft:magma_cream"
+    },
+    "title": {
+      "translate": "advancements.pc_crusher.bosses.forge_warden.title"
+    },
+    "description": {
+      "translate": "advancements.pc_crusher.bosses.forge_warden.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "defeat": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

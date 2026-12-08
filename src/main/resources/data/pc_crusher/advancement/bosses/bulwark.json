@@ -1,0 +1,20 @@
+{
+  "parent": "pc_crusher:landmarks/tutorial",
+  "display": {
+    "icon": {
+      "id": "minecraft:shield"
+    },
+    "title": {
+      "translate": "advancements.pc_crusher.bosses.bulwark.title"
+    },
+    "description": {
+      "translate": "advancements.pc_crusher.bosses.bulwark.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "defeat": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

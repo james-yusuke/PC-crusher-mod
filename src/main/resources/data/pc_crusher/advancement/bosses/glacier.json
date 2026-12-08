@@ -1,0 +1,20 @@
+{
+  "parent": "pc_crusher:landmarks/cave",
+  "display": {
+    "icon": {
+      "id": "minecraft:packed_ice"
+    },
+    "title": {
+      "translate": "advancements.pc_crusher.bosses.glacier.title"
+    },
+    "description": {
+      "translate": "advancements.pc_crusher.bosses.glacier.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "defeat": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

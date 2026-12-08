@@ -1,0 +1,20 @@
+{
+  "parent": "pc_crusher:landmarks/temple",
+  "display": {
+    "icon": {
+      "id": "minecraft:golden_helmet"
+    },
+    "title": {
+      "translate": "advancements.pc_crusher.bosses.sunkeeper.title"
+    },
+    "description": {
+      "translate": "advancements.pc_crusher.bosses.sunkeeper.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "defeat": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}
