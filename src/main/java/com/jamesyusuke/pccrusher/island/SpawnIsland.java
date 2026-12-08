@@ -40,6 +40,7 @@ public final class SpawnIsland {
         NeoForge.EVENT_BUS.addListener(SpawnIsland::createSpawn);
         NeoForge.EVENT_BUS.addListener(LandmarkProgress::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(StageMobs::tickLevel);
+        NeoForge.EVENT_BUS.addListener(StageMobs::unloadLevel);
         NeoForge.EVENT_BUS.addListener(StageMobs::filterSpawnPosition);
         NeoForge.EVENT_BUS.addListener(StageMobs::filterJoiningEnemy);
     }

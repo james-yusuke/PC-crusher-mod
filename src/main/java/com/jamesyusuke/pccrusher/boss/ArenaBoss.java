@@ -16,6 +16,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Pose;
@@ -41,6 +42,7 @@ public final class ArenaBoss extends Monster {
     private BossAttack attack;
     private Vec3 attackCenter;
     private Vec3 attackForward;
+    private boolean firstClear;
 
     public ArenaBoss(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -54,9 +56,8 @@ public final class ArenaBoss extends Monster {
                 .add(Attributes.FOLLOW_RANGE, 32);
     }
 
-    void initialize(BossArena arena, BossKind kind, BlockPos home) {
+    void initialize(BossArena arena, BossKind kind) {
         this.arena = arena;
-        this.home = home;
         entityData.set(KIND, kind.ordinal());
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(kind.health * (arena == BossArena.RUSH ? 1.20 : 1.0));
         getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(kind.damage);
@@ -74,6 +75,18 @@ public final class ArenaBoss extends Monster {
 
     BossArena arena() {
         return arena;
+    }
+
+    void moveHome(BlockPos pos, float scale) {
+        home = pos;
+        getAttribute(Attributes.SCALE).setBaseValue(scale);
+        returnHome();
+        refreshDimensions();
+    }
+
+    boolean isInCombatArea(Entity entity) {
+        BossArena.Area area = arena.areaAt(entity.blockPosition());
+        return area != null && area == arena.areaAt(home) && home.closerToCenterThan(entity.position(), 28);
     }
 
     public BossKind kind() {
@@ -124,11 +137,11 @@ public final class ArenaBoss extends Monster {
             discard();
             return;
         }
-        if (!arena.contains(this)) {
+        if (!isInCombatArea(this)) {
             returnHome();
         }
 
-        List<ServerPlayer> players = level.getPlayers(player -> BossEncounters.isParticipant(player) && arena.contains(player));
+        List<ServerPlayer> players = level.getPlayers(player -> BossEncounters.isParticipant(player) && isInCombatArea(player));
         if (tickCount % 5 == 0) {
             for (ServerPlayer viewer : List.copyOf(bar.getPlayers())) {
                 if (!players.contains(viewer)) {
@@ -190,8 +203,7 @@ public final class ArenaBoss extends Monster {
         attack = next;
         nextAttack++;
         windup = next.windup - (isEnraged() ? 6 : 0);
-        Vec3 origin = next == BossAttack.SUN ? target.position() : position();
-        attackCenter = new Vec3(origin.x, arena.center().getY(), origin.z);
+        attackCenter = next == BossAttack.SUN ? target.position() : position();
         Vec3 direction = target.position().subtract(position()).multiply(1, 0, 1);
         attackForward = direction.lengthSqr() < 0.0001 ? Vec3.directionFromRotation(0, getYRot()) : direction.normalize();
         getNavigation().stop();
@@ -248,6 +260,7 @@ public final class ArenaBoss extends Monster {
         getNavigation().stop();
         stopAttack();
         setDeltaMovement(Vec3.ZERO);
+        resetFallDistance();
         teleportTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5);
     }
 
@@ -255,7 +268,10 @@ public final class ArenaBoss extends Monster {
     public void die(DamageSource source) {
         if (arena != null && !dead && !isRemoved() && level() instanceof ServerLevel level) {
             if (source.getEntity() instanceof ServerPlayer player && BossEncounters.isParticipant(player)) {
-                BossEncounters.defeat(level, arena, kind(), player);
+                firstClear = BossEncounters.defeat(level, arena, kind(), player);
+            }
+            if (!firstClear) {
+                xpReward = 0;
             }
             bar.removeAllPlayers();
         }
@@ -265,7 +281,7 @@ public final class ArenaBoss extends Monster {
     @Override
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean recentlyHit) {
         super.dropCustomDeathLoot(level, source, recentlyHit);
-        if (arena != null && arena != BossArena.RUSH && source.getEntity() instanceof ServerPlayer) {
+        if (firstClear && arena != BossArena.RUSH) {
             spawnAtLocation(new ItemStack(kind().loot, kind().lootCount));
         }
     }

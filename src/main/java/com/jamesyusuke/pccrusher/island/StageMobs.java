@@ -5,13 +5,11 @@ import com.jamesyusuke.pccrusher.boss.BossEncounters;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
-import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -20,24 +18,29 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.MobSpawnType;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 final class StageMobs {
     private static final int RESET_TICKS = 200;
     private static final String ENEMY_TAG = "pc_crusher_stage_enemy";
-    private static final int[] HEIGHT_OFFSETS = {0, -1, 1, -2, 2, -3, 3};
-    private static final List<BlockPos> SPAWN_OFFSETS = spawnOffsets();
-    private static final Map<ServerLevel, EnumMap<Stage, Visit>> VISITS = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<ServerLevel, EnumMap<Stage, Visit>> VISITS = Collections.synchronizedMap(new IdentityHashMap<>());
 
     private StageMobs() {}
 
     static void tickLevel(LevelTickEvent.Post event) {
         if (event.getLevel() instanceof ServerLevel level && SpawnIsland.isEnabled(level) && level.getGameTime() % 10 == 0) {
             update(level);
+        }
+    }
+
+    static void unloadLevel(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            VISITS.remove(level);
         }
     }
 
@@ -69,7 +72,7 @@ final class StageMobs {
         if (level.getDifficulty() == Difficulty.PEACEFUL) {
             EnumMap<Stage, Visit> visits = VISITS.remove(level);
             if (visits != null) {
-                visits.values().forEach(visit -> visit.discardEnemies(level));
+                visits.values().forEach(Visit::discardEnemies);
             }
             return;
         }
@@ -82,12 +85,13 @@ final class StageMobs {
             if (players.isEmpty()) {
                 Visit visit = visits.get(stage);
                 if (visit != null && now - visit.lastOccupied >= RESET_TICKS) {
-                    visit.discardEnemies(level);
+                    visit.discardEnemies();
                     visits.remove(stage);
                 }
             } else {
                 Visit visit = visits.computeIfAbsent(stage, ignored -> new Visit(stage.enemies));
                 visit.lastOccupied = now;
+                regroup(level, stage.arena, visit, players);
                 spawnPending(level, stage, visit, players);
             }
         }
@@ -100,9 +104,36 @@ final class StageMobs {
             for (ServerPlayer player : players) {
                 StageEnemy enemy = spawnNear(level, stage, player, kind);
                 if (enemy != null) {
-                    visit.spawned.add(enemy.getUUID());
+                    visit.spawned.add(enemy);
                     pending.remove();
                     break;
+                }
+            }
+        }
+    }
+
+    private static void regroup(ServerLevel level, BossArena arena, Visit visit, List<ServerPlayer> players) {
+        Iterator<StageEnemy> enemies = visit.spawned.iterator();
+        while (enemies.hasNext()) {
+            StageEnemy enemy = enemies.next();
+            if (enemy.isRemoved()) {
+                if (enemy.getRemovalReason() == Entity.RemovalReason.UNLOADED_TO_CHUNK && !enemy.isDeadOrDying()) {
+                    visit.pending.add(enemy.kind());
+                }
+                enemies.remove();
+            } else if (enemy.isAlive() && players.stream().noneMatch(player -> enemy.distanceToSqr(player) <= 24 * 24
+                    && arena.areaAt(player.blockPosition()) == arena.areaAt(enemy.blockPosition()))) {
+                for (ServerPlayer player : players) {
+                    BlockPos pos = EncounterSpawn.findNear(level, arena, player, enemy);
+                    if (pos != null) {
+                        enemy.getNavigation().stop();
+                        enemy.setDeltaMovement(Vec3.ZERO);
+                        enemy.resetFallDistance();
+                        enemy.restrictTo(player.blockPosition(), 18);
+                        enemy.teleportTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+                        enemy.setTarget(enemy.canAttack(player) ? player : null);
+                        break;
+                    }
                 }
             }
         }
@@ -114,27 +145,13 @@ final class StageMobs {
             return null;
         }
 
-        BlockPos entry = player.blockPosition();
-        enemy.initialize(kind, entry);
-        int start = level.random.nextInt(SPAWN_OFFSETS.size());
-        for (int i = 0; i < SPAWN_OFFSETS.size(); i++) {
-            BlockPos column = entry.offset(SPAWN_OFFSETS.get((start + i) % SPAWN_OFFSETS.size()));
-            if (!level.isPositionEntityTicking(column) || !level.areEntitiesLoaded(ChunkPos.asLong(column))) {
-                continue;
-            }
-            for (int dy : HEIGHT_OFFSETS) {
-                BlockPos pos = column.offset(0, dy, 0);
-                BlockPos ground = pos.below();
-                if (!stage.contains(pos) || !level.getBlockState(ground).isFaceSturdy(level, ground, Direction.UP)) {
-                    continue;
-                }
-                enemy.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, level.random.nextFloat() * 360, 0);
-                if (level.noCollision(enemy) && enemy.checkSpawnObstruction(level)) {
-                    return spawn(level, player, enemy, pos) ? enemy : null;
-                }
-            }
+        enemy.initialize(kind, player.blockPosition());
+        BlockPos pos = EncounterSpawn.findNear(level, stage.arena, player, enemy);
+        if (pos == null) {
+            return null;
         }
-        return null;
+        enemy.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, level.random.nextFloat() * 360, 0);
+        return spawn(level, player, enemy, pos) ? enemy : null;
     }
 
     private static boolean spawn(ServerLevel level, ServerPlayer player, StageEnemy enemy, BlockPos pos) {
@@ -152,63 +169,47 @@ final class StageMobs {
         return true;
     }
 
-    private static List<BlockPos> spawnOffsets() {
-        List<BlockPos> offsets = new ArrayList<>();
-        for (int x = -8; x <= 8; x += 2) {
-            for (int z = -8; z <= 8; z += 2) {
-                int distance = x * x + z * z;
-                if (distance >= 16 && distance <= 81) {
-                    offsets.add(new BlockPos(x, 0, z));
-                }
-            }
-        }
-        return List.copyOf(offsets);
-    }
-
     private enum Stage {
-        FORT(Landmark.FORT, BossArena.FORT, StageEnemyKind.COPPER_SENTRY, StageEnemyKind.COPPER_SENTRY),
-        MAZE(Landmark.MAZE, BossArena.MAZE, StageEnemyKind.MAZE_CRAWLER, StageEnemyKind.MAZE_CRAWLER, StageEnemyKind.COPPER_SENTRY),
-        TEMPLE(Landmark.TEMPLE, BossArena.TEMPLE, StageEnemyKind.SUN_GUARD, StageEnemyKind.SUN_GUARD,
+        FORT(BossArena.FORT, StageEnemyKind.COPPER_SENTRY, StageEnemyKind.COPPER_SENTRY),
+        MAZE(BossArena.MAZE, StageEnemyKind.MAZE_CRAWLER, StageEnemyKind.MAZE_CRAWLER, StageEnemyKind.COPPER_SENTRY),
+        TEMPLE(BossArena.TEMPLE, StageEnemyKind.SUN_GUARD, StageEnemyKind.SUN_GUARD,
                 StageEnemyKind.SUN_GUARD, StageEnemyKind.COPPER_SENTRY),
-        GLACIAL_CAVE(Landmark.CAVE_ONE, BossArena.GLACIAL_CAVE, StageEnemyKind.ICE_SHARD, StageEnemyKind.ICE_SHARD,
+        GLACIAL_CAVE(BossArena.GLACIAL_CAVE, StageEnemyKind.ICE_SHARD, StageEnemyKind.ICE_SHARD,
                 StageEnemyKind.ICE_SHARD, StageEnemyKind.MAZE_CRAWLER),
-        WINTER_CAVE(Landmark.CAVE_TWO, BossArena.WINTER_CAVE, StageEnemyKind.RIME_LANCER, StageEnemyKind.RIME_LANCER,
+        WINTER_CAVE(BossArena.WINTER_CAVE, StageEnemyKind.RIME_LANCER, StageEnemyKind.RIME_LANCER,
                 StageEnemyKind.RIME_LANCER, StageEnemyKind.ICE_SHARD),
-        FORGE(null, BossArena.FORGE, StageEnemyKind.EMBER_WORKER, StageEnemyKind.EMBER_WORKER, StageEnemyKind.EMBER_WORKER,
+        FORGE(BossArena.FORGE, StageEnemyKind.EMBER_WORKER, StageEnemyKind.EMBER_WORKER, StageEnemyKind.EMBER_WORKER,
                 StageEnemyKind.SUN_GUARD, StageEnemyKind.SUN_GUARD),
-        ECLIPSE(null, BossArena.ECLIPSE, StageEnemyKind.ECLIPSE_PAGE, StageEnemyKind.ECLIPSE_PAGE, StageEnemyKind.ECLIPSE_PAGE,
+        ECLIPSE(BossArena.ECLIPSE, StageEnemyKind.ECLIPSE_PAGE, StageEnemyKind.ECLIPSE_PAGE, StageEnemyKind.ECLIPSE_PAGE,
                 StageEnemyKind.ECLIPSE_PAGE, StageEnemyKind.EMBER_WORKER, StageEnemyKind.RIME_LANCER),
-        RUSH(null, BossArena.RUSH, StageEnemyKind.ECLIPSE_PAGE, StageEnemyKind.ECLIPSE_PAGE, StageEnemyKind.EMBER_WORKER,
+        RUSH(BossArena.RUSH, StageEnemyKind.ECLIPSE_PAGE, StageEnemyKind.ECLIPSE_PAGE, StageEnemyKind.EMBER_WORKER,
                 StageEnemyKind.EMBER_WORKER, StageEnemyKind.RIME_LANCER, StageEnemyKind.RIME_LANCER);
 
-        private final Landmark landmark;
         private final BossArena arena;
         private final List<StageEnemyKind> enemies;
 
-        Stage(Landmark landmark, BossArena arena, StageEnemyKind... enemies) {
-            this.landmark = landmark;
+        Stage(BossArena arena, StageEnemyKind... enemies) {
             this.arena = arena;
             this.enemies = List.of(enemies);
         }
 
         private boolean contains(BlockPos pos) {
-            return arena.contains(pos) || (landmark != null && landmark.containsStagePosition(pos));
+            return arena.contains(pos);
         }
     }
 
     private static final class Visit {
         private final List<StageEnemyKind> pending;
-        private final List<UUID> spawned = new ArrayList<>();
+        private final List<StageEnemy> spawned = new ArrayList<>();
         private long lastOccupied;
 
         private Visit(List<StageEnemyKind> enemies) {
             pending = new ArrayList<>(enemies);
         }
 
-        private void discardEnemies(ServerLevel level) {
-            for (UUID id : spawned) {
-                Entity enemy = level.getEntity(id);
-                if (enemy != null && enemy.getTags().contains(ENEMY_TAG)) {
+        private void discardEnemies() {
+            for (StageEnemy enemy : spawned) {
+                if (!enemy.isRemoved()) {
                     enemy.discard();
                 }
             }

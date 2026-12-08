@@ -19,7 +19,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 
-enum Landmark {
+public enum Landmark {
     FORT("toride", "tutorial", -48, -144, 91, 26, 90),
     MAZE("meikyuu", "maze", 32, -16, 61, 82, 109),
     TEMPLE("sinndenn", "temple", -224, -64, 182, 59, 185),
@@ -50,7 +50,7 @@ enum Landmark {
         return "seen_" + templateId.getPath();
     }
 
-    boolean containsStagePosition(BlockPos pos) {
+    public boolean containsStagePosition(BlockPos pos) {
         return bounds.isInside(pos) || bounds.isInside(pos.below());
     }
 
