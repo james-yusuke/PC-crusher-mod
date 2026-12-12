@@ -21,6 +21,10 @@ public enum BossArena {
     private static final BossArena[] ARENAS = values();
     private static final int HALF_SIZE = 16;
 
+    static BossArena byId(int id) {
+        return id >= 0 && id < ARENAS.length ? ARENAS[id] : null;
+    }
+
     final BossKind boss;
     private final Landmark landmark;
     final int x;

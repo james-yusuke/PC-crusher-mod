@@ -515,8 +515,20 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
         leftArm.zRot = -0.12F + breath;
         rightArm.zRot = 0.12F - breath;
 
+        if (boss.deathTime > 0) {
+            defeat(boss.kind(), Mth.clamp((boss.deathTime + age - boss.tickCount - 1) / 19, 0, 1));
+            return;
+        }
+        float movement = boss.movementProgress(age);
+        if (movement > 0) {
+            maneuver(boss.kind(), movement, age);
+            return;
+        }
+
         float charge = (float) Mth.smoothstep(boss.chargeProgress(age));
         float swing = Mth.sin(Mth.sqrt(attackTime) * Mth.PI);
+        float followThrough = Mth.sin(attackTime * Mth.TWO_PI);
+        head.xRot += 0.12F * swing - charge * 0.07F;
         body.xRot = swing * 0.16F - charge * 0.1F;
         switch (boss.kind()) {
             case BULWARK -> {
@@ -525,26 +537,35 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
                 leftArm.getChild("tower_shield").xRot += charge * 0.67F;
                 rightArm.xRot -= charge * 2.1F + swing * 1.36F;
                 body.yRot += 0.27F * (charge - swing);
+                rightArm.yRot -= 0.58F * followThrough;
             }
             case STALKER -> {
                 body.xRot += 0.22F;
+                body.yRot += followThrough * 0.52F;
+                rightArm.zRot += swing * 0.68F;
+                leftArm.zRot -= swing * 0.68F;
                 rightArm.xRot -= 0.32F + charge * 1.41F + swing * 0.37F;
                 leftArm.xRot -= 0.15F + charge * 1.04F + swing * 0.93F;
                 leftArm.yRot += swing * 0.38F - charge * 0.85F;
                 rightArm.yRot -= swing * 0.39F - charge * 0.85F;
             }
             case SUNKEEPER -> {
-                head.getChild("sun_disk").zRot = age * 0.018F;
+                head.getChild("sun_disk").zRot = age * 0.018F + charge * 0.77F + attackTime * Mth.HALF_PI;
                 raiseArms(charge * 1.93F + swing * 1.31F, charge * 0.64F);
+                leftArm.zRot -= swing * 0.88F;
+                rightArm.zRot += swing * 0.88F;
             }
             case GLACIER -> {
                 raiseArms(0.14F + charge * 2.46F + swing * 1.47F, 0.15F + charge * 0.26F);
                 body.xRot += swing * 0.21F;
+                body.y += 1.8F * swing;
+                head.y += 1.6F * swing;
             }
             case WINTERBLADE -> {
                 flutter("cloak_", age, charge);
                 leftArm.xRot = -0.18F - charge * 1.12F - swing * 1.58F;
                 leftArm.getChild("glaive").zRot += 0.12F + charge * 0.87F - swing * 0.93F;
+                leftArm.yRot += followThrough * 0.79F;
                 rightArm.xRot -= charge * 1.56F;
                 body.yRot += (charge - swing) * 0.32F;
             }
@@ -552,13 +573,129 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
                 rightArm.xRot -= charge * 2.31F + swing * 1.48F;
                 leftArm.xRot -= charge * 0.92F + swing * 1.27F;
                 body.yRot += 0.3F * (swing - charge);
+                rightArm.z -= swing * 3.5F;
+                leftArm.z += followThrough * 1.36F;
             }
             case ECLIPSE_KING -> {
                 flutter("cape_", age, charge);
                 ModelPart halo = body.getChild("eclipse");
                 halo.zRot = -age * 0.014F;
                 halo.y += breath * 6 - charge * 1.3F;
+                halo.zRot -= Mth.PI * 0.5F * attackTime;
+                body.yRot += followThrough * 0.33F;
                 raiseArms(0.2F + charge * 1.90F + swing * 1.26F, 0.12F + charge * 0.74F);
+            }
+        }
+    }
+
+    private void maneuver(BossKind kind, float progress, float age) {
+        float pose = Mth.sin(progress * Mth.PI);
+        float turn = Mth.sin(progress * Mth.TWO_PI);
+        switch (kind) {
+            case BULWARK -> {
+                leftArm.xRot = -0.93F * pose;
+                leftArm.yRot = 0.73F * pose;
+                leftArm.getChild("tower_shield").xRot += 0.8F * pose;
+                rightArm.xRot = pose * 0.92F;
+                body.xRot = 0.36F * pose;
+                head.y += pose;
+            }
+            case STALKER -> {
+                body.yRot = turn * 0.74F;
+                body.xRot = pose * 0.48F;
+                leftArm.zRot -= pose * 0.84F;
+                rightArm.zRot += pose * 0.84F;
+                leftArm.xRot = pose * 0.96F;
+                rightArm.xRot = -pose * 0.9F;
+                head.z -= pose * 2.3F;
+            }
+            case SUNKEEPER -> {
+                head.getChild("sun_disk").zRot = age * 0.018F + progress * Mth.TWO_PI;
+                raiseArms(pose * 1.7F, pose * 1.18F);
+                leftLeg.xRot = -0.32F * pose;
+                rightLeg.xRot = 0.32F * pose;
+            }
+            case GLACIER -> {
+                raiseArms(pose * 2.66F, 0.46F);
+                head.xRot -= 0.39F * pose;
+                leftLeg.xRot = -0.83F * pose;
+                rightLeg.xRot = 0.72F * pose;
+            }
+            case WINTERBLADE -> {
+                flutter("cloak_", age, pose * 2);
+                body.yRot = 0.69F * pose;
+                leftArm.xRot = -1.43F * pose;
+                leftArm.getChild("glaive").zRot += 1.07F * pose;
+                rightArm.xRot = 1.09F * pose;
+                leftLeg.xRot = -0.52F * pose;
+                rightLeg.xRot = 0.98F * pose;
+            }
+            case FORGE_WARDEN -> {
+                body.xRot = 0.41F * pose;
+                leftArm.xRot = rightArm.xRot = pose * 1.1F;
+                leftArm.zRot -= 0.42F * pose;
+                rightArm.zRot += 0.42F * pose;
+                leftLeg.xRot = rightLeg.xRot = 0.58F * pose;
+            }
+            case ECLIPSE_KING -> {
+                flutter("cape_", age, pose * 2);
+                body.getChild("eclipse").zRot = -age * 0.014F - progress * Mth.TWO_PI;
+                raiseArms(1.32F * pose, -0.68F * pose);
+                head.xRot += pose * 0.44F;
+            }
+        }
+    }
+
+    private void defeat(BossKind kind, float progress) {
+        float fall = (float) Mth.smoothstep(progress);
+        float burst = Mth.clamp((progress - 0.4F) / 0.6F, 0, 1);
+        head.xRot = 0.64F * fall;
+        switch (kind) {
+            case BULWARK -> {
+                leftArm.zRot -= fall * 1.3F;
+                leftArm.getChild("tower_shield").zRot += fall * 2.4F;
+                rightArm.xRot = -fall * 0.7F;
+                head.y += 2.4F * fall;
+            }
+            case STALKER -> {
+                leftArm.x += 9 * burst;
+                rightArm.x -= 9 * burst;
+                leftArm.zRot -= 2.8F * burst;
+                rightArm.zRot += 2.8F * burst;
+                head.y -= 5 * burst;
+            }
+            case SUNKEEPER -> {
+                head.getChild("sun_disk").zRot = progress * Mth.TWO_PI;
+                head.getChild("sun_disk").y -= 6 * fall;
+                raiseArms(fall * 1.8F, fall * 1.1F);
+            }
+            case GLACIER -> {
+                body.x += Mth.sin(progress * 57) * fall;
+                head.y += 6 * burst;
+                leftArm.x += 6 * burst;
+                rightArm.x -= 6 * burst;
+                leftArm.y += 8 * burst;
+                rightArm.y += 8 * burst;
+                body.getChild("dorsal_spire").zRot += 1.8F * burst;
+                body.getChild("rear_spire").zRot -= 1.6F * burst;
+            }
+            case WINTERBLADE -> {
+                flutter("cloak_", progress * 42, fall);
+                leftArm.getChild("glaive").zRot += fall * 1.48F;
+                leftLeg.xRot = -1.32F * fall;
+                rightLeg.xRot = 1.24F * fall;
+                rightArm.xRot = -1.14F * fall;
+            }
+            case FORGE_WARDEN -> {
+                body.zRot = Mth.sin(progress * 60) * 0.16F;
+                head.y += fall * 4;
+                raiseArms(burst * 2.2F, burst * 1.25F);
+            }
+            case ECLIPSE_KING -> {
+                body.getChild("eclipse").zRot = -fall * Mth.TWO_PI;
+                head.y -= fall * 4;
+                raiseArms(fall * 2.26F, 0.8F);
+                flutter("cape_", progress * 64, fall);
             }
         }
     }

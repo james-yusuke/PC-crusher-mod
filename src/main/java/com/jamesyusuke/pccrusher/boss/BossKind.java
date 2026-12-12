@@ -4,29 +4,31 @@ import com.jamesyusuke.pccrusher.ExampleMod;
 import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.BossEvent.BossBarColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
 public enum BossKind {
     BULWARK("bulwark", 44, 4, 0.21, 0, 1.45F, 1.30F, 8, Items.IRON_INGOT, 4, BossBarColor.YELLOW,
-            BossAttack.SWING),
+            BossMovement.SHIELD_RUSH, BossAttack.SWING),
     STALKER("stalker", 70, 5, 0.27, 2, 1.67F, 1.25F, 13, Items.IRON_INGOT, 6, BossBarColor.PURPLE,
-            BossAttack.CLEAVE, BossAttack.SWING),
+            BossMovement.FEINT, BossAttack.CLEAVE, BossAttack.SWING),
     SUNKEEPER("sunkeeper", 100, 7, 0.24, 3, 1.85F, 1.50F, 18, Items.GOLD_INGOT, 6, BossBarColor.YELLOW,
-            BossAttack.SUN, BossAttack.SWING),
+            BossMovement.SUN_BLINK, BossAttack.SUN, BossAttack.SWING),
     GLACIER("glacier", 132, 8, 0.23, 5, 2.12F, 1.90F, 24, Items.DIAMOND, 2, BossBarColor.BLUE,
-            BossAttack.FROST, BossAttack.SWING),
+            BossMovement.LEAP, BossAttack.FROST, BossAttack.SWING),
     WINTERBLADE("winterblade", 154, 9, 0.28, 5, 2.02F, 1.45F, 28, Items.DIAMOND, 2, BossBarColor.WHITE,
-            BossAttack.CROSS, BossAttack.CLEAVE, BossAttack.SWING),
+            BossMovement.ICE_SLIDE, BossAttack.CROSS, BossAttack.CLEAVE, BossAttack.SWING),
     FORGE_WARDEN("forge_warden", 210, 11, 0.26, 7, 2.34F, 2.05F, 40, Items.DIAMOND, 3, BossBarColor.RED,
-            BossAttack.FORGE, BossAttack.CLEAVE, BossAttack.SWING),
+            BossMovement.JET_STEP, BossAttack.FORGE, BossAttack.CLEAVE, BossAttack.SWING),
     ECLIPSE_KING("eclipse_king", 288, 13, 0.29, 9, 2.70F, 2.15F, 65, Items.NETHERITE_SCRAP, 2, BossBarColor.PURPLE,
-            BossAttack.ECLIPSE, BossAttack.CROSS, BossAttack.SUN);
+            BossMovement.SHADOW_WARP, BossAttack.ECLIPSE, BossAttack.CROSS, BossAttack.SUN);
 
     static final List<BossKind> ORDER = List.of(values());
 
     public final String id;
+    public final SoundEvent music;
     public final float scale;
     final float width;
     final float health;
@@ -37,11 +39,13 @@ public enum BossKind {
     final Item loot;
     final int lootCount;
     final BossBarColor barColor;
+    final BossMovement movement;
     private final BossAttack[] attacks;
 
     BossKind(String id, float health, float damage, double speed, int armor, float scale, float width, int experience,
-            Item loot, int lootCount, BossBarColor barColor, BossAttack... attacks) {
+            Item loot, int lootCount, BossBarColor barColor, BossMovement movement, BossAttack... attacks) {
         this.id = id;
+        this.music = SoundEvent.createVariableRangeEvent(resource("music.boss.", ""));
         this.health = health;
         this.damage = damage;
         this.speed = speed;
@@ -52,6 +56,7 @@ public enum BossKind {
         this.loot = loot;
         this.lootCount = lootCount;
         this.barColor = barColor;
+        this.movement = movement;
         this.attacks = attacks;
     }
 

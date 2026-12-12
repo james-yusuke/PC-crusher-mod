@@ -1,0 +1,58 @@
+{
+  "music.boss.bulwark": {
+    "sounds": [
+      {
+        "name": "pc_crusher:music/boss/bulwark",
+        "stream": true
+      }
+    ]
+  },
+  "music.boss.stalker": {
+    "sounds": [
+      {
+        "name": "pc_crusher:music/boss/stalker",
+        "stream": true
+      }
+    ]
+  },
+  "music.boss.sunkeeper": {
+    "sounds": [
+      {
+        "name": "pc_crusher:music/boss/sunkeeper",
+        "stream": true
+      }
+    ]
+  },
+  "music.boss.glacier": {
+    "sounds": [
+      {
+        "name": "pc_crusher:music/boss/glacier",
+        "stream": true
+      }
+    ]
+  },
+  "music.boss.winterblade": {
+    "sounds": [
+      {
+        "name": "pc_crusher:music/boss/winterblade",
+        "stream": true
+      }
+    ]
+  },
+  "music.boss.forge_warden": {
+    "sounds": [
+      {
+        "name": "pc_crusher:music/boss/forge_warden",
+        "stream": true
+      }
+    ]
+  },
+  "music.boss.eclipse_king": {
+    "sounds": [
+      {
+        "name": "pc_crusher:music/boss/eclipse_king",
+        "stream": true
+      }
+    ]
+  }
+}

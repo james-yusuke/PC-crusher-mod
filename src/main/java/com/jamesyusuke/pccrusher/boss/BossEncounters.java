@@ -16,6 +16,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Difficulty;
@@ -40,6 +41,7 @@ public final class BossEncounters {
     private static final List<BlockPos> SPAWN_OFFSETS = List.of(BlockPos.ZERO, new BlockPos(6, 0, 0),
             new BlockPos(-6, 0, 0), new BlockPos(0, 0, 6), new BlockPos(0, 0, -6));
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, ExampleMod.MODID);
+    private static final DeferredRegister<SoundEvent> MUSIC = DeferredRegister.create(Registries.SOUND_EVENT, ExampleMod.MODID);
     public static final DeferredHolder<EntityType<?>, EntityType<ArenaBoss>> BOSS = ENTITIES.register("arena_boss", id ->
             EntityType.Builder.of(ArenaBoss::new, MobCategory.MONSTER).sized(1.3F, 2.32F)
                     .clientTrackingRange(8).noSave().build(id.toString()));
@@ -47,6 +49,10 @@ public final class BossEncounters {
     private BossEncounters() {}
 
     public static void register(IEventBus modBus) {
+        for (BossKind kind : BossKind.ORDER) {
+            MUSIC.register(kind.music.getLocation().getPath(), () -> kind.music);
+        }
+        MUSIC.register(modBus);
         ENTITIES.register(modBus);
         AttackParticleOptions.PARTICLES.register(modBus);
         modBus.addListener(BossEncounters::registerAttributes);
