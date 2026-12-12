@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
 public final class ArenaBossRenderer extends MobRenderer<ArenaBoss, ArenaBossModel> {
@@ -75,8 +76,14 @@ public final class ArenaBossRenderer extends MobRenderer<ArenaBoss, ArenaBossMod
                 return;
             }
             ResourceLocation texture = boss.kind().resource("textures/entity/arena_boss/", "_glow.png");
-            getParentModel().renderToBuffer(pose, buffers.getBuffer(RenderType.eyes(texture)), LightTexture.FULL_BRIGHT,
-                    OverlayTexture.NO_OVERLAY, -1);
+            var glow = buffers.getBuffer(RenderType.eyes(texture));
+            getParentModel().renderToBuffer(pose, glow, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, -1);
+            if (boss.isCharging()) {
+                float pulse = 0.72F + 0.28F * Mth.cos(age * 0.85F);
+                int brightness = (int) (255 * pulse * boss.chargeProgress(age));
+                int color = 0xFF000000 | brightness * 0x010101;
+                getParentModel().renderToBuffer(pose, glow, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, color);
+            }
         }
     }
 }

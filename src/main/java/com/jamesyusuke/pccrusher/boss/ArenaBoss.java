@@ -39,6 +39,7 @@ public final class ArenaBoss extends Monster {
     private int cooldown = 30;
     private int nextAttack;
     private int windup;
+    private int chargeStarted;
     private BossAttack attack;
     private Vec3 attackCenter;
     private Vec3 attackForward;
@@ -98,6 +99,10 @@ public final class ArenaBoss extends Monster {
         return entityData.get(CHARGING);
     }
 
+    public float chargeProgress(float age) {
+        return isCharging() ? Math.clamp((age - chargeStarted) / 7.0F, 0.0F, 1.0F) : 0;
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
@@ -109,6 +114,8 @@ public final class ArenaBoss extends Monster {
         super.onSyncedDataUpdated(key);
         if (KIND.equals(key)) {
             refreshDimensions();
+        } else if (CHARGING.equals(key) && isCharging()) {
+            chargeStarted = tickCount;
         }
     }
 
@@ -208,20 +215,20 @@ public final class ArenaBoss extends Monster {
         attackForward = direction.lengthSqr() < 0.0001 ? Vec3.directionFromRotation(0, getYRot()) : direction.normalize();
         getNavigation().stop();
         entityData.set(CHARGING, true);
-        attack.telegraph(level, attackCenter, attackForward);
+        attack.show(level, attackCenter, attackForward, windup);
         playSound(SoundEvents.AMETHYST_BLOCK_RESONATE, 1.2F, 0.65F + kind().ordinal() * 0.06F);
     }
 
     private void tickAttack(ServerLevel level, List<ServerPlayer> players) {
         if (--windup > 0) {
-            if (windup % 7 == 0) {
-                attack.telegraph(level, attackCenter, attackForward);
+            if (windup % AttackParticleOptions.REFRESH_TICKS == 0) {
+                attack.show(level, attackCenter, attackForward, windup);
             }
             return;
         }
 
         swing(InteractionHand.MAIN_HAND, true);
-        attack.impact(level, attackCenter, attackForward);
+        attack.show(level, attackCenter, attackForward, 0);
         playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.5F, 0.7F);
         for (ServerPlayer player : players) {
             if (canAttack(player) && attack.hits(attackCenter, attackForward, player.position())

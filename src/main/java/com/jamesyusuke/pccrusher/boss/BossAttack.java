@@ -1,13 +1,11 @@
 package com.jamesyusuke.pccrusher.boss;
 
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
+import java.util.Locale;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 
-enum BossAttack {
+public enum BossAttack implements StringRepresentable {
     SWING(23, 2.7, 0, 0, 1.0F, 0xFFB15D),
     CLEAVE(21, 7.0, 0, 1.25, 1.15F, 0xD199FF),
     SUN(30, 3.3, 0, 0, 1.15F, 0xFFD559),
@@ -18,10 +16,10 @@ enum BossAttack {
 
     final int windup;
     final float damageMultiplier;
-    private final double range;
-    private final double inner;
-    private final double width;
-    private final DustParticleOptions warning;
+    public final double range;
+    public final double inner;
+    public final double width;
+    public final int color;
 
     BossAttack(int windup, double range, double inner, double width, float damageMultiplier, int color) {
         this.windup = windup;
@@ -29,8 +27,12 @@ enum BossAttack {
         this.inner = inner;
         this.width = width;
         this.damageMultiplier = damageMultiplier;
-        this.warning = new DustParticleOptions(new Vector3f((color >> 16) / 255.0F,
-                ((color >> 8) & 255) / 255.0F, (color & 255) / 255.0F), 1.1F);
+        this.color = color;
+    }
+
+    @Override
+    public String getSerializedName() {
+        return name().toLowerCase(Locale.ROOT);
     }
 
     double startDistance() {
@@ -59,41 +61,9 @@ enum BossAttack {
         };
     }
 
-    void telegraph(ServerLevel level, Vec3 center, Vec3 forward) {
-        if (this == CLEAVE || this == CROSS) {
-            strip(level, center, forward, this == CLEAVE ? 0 : -range);
-            if (this == CROSS) {
-                strip(level, center, new Vec3(-forward.z, 0, forward.x), -range);
-            }
-        } else {
-            ring(level, center, range);
-            if (inner > 0) {
-                ring(level, center, inner);
-            }
-        }
-    }
-
-    void impact(ServerLevel level, Vec3 center, Vec3 forward) {
-        telegraph(level, center, forward);
-        level.sendParticles(ParticleTypes.CRIT, center.x, center.y + 0.4, center.z, 14, 0.8, 0.3, 0.8, 0.15);
-    }
-
-    private void strip(ServerLevel level, Vec3 center, Vec3 forward, double first) {
-        for (double step = first; step <= range; step += 0.85) {
-            particle(level, center.x + step * forward.x + width * forward.z, center.y, center.z + step * forward.z - width * forward.x);
-            particle(level, center.x + step * forward.x - width * forward.z, center.y, center.z + step * forward.z + width * forward.x);
-        }
-    }
-
-    private void ring(ServerLevel level, Vec3 center, double radius) {
-        int points = Mth.ceil(radius * 5);
-        for (int point = 0; point < points; point++) {
-            float angle = point * Mth.TWO_PI / points;
-            particle(level, center.x + radius * Mth.cos(angle), center.y, center.z + radius * Mth.sin(angle));
-        }
-    }
-
-    private void particle(ServerLevel level, double x, double y, double z) {
-        level.sendParticles(warning, x, y + 0.13, z, 1, 0, 0, 0, 0);
+    void show(ServerLevel level, Vec3 center, Vec3 forward, int remaining) {
+        // A count of zero transmits the exact direction instead of randomizing the offsets.
+        level.sendParticles(new AttackParticleOptions(this, remaining), center.x, center.y, center.z,
+                0, forward.x, 0, forward.z, 1);
     }
 }

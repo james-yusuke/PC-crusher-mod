@@ -14,6 +14,7 @@ import net.minecraft.util.Mth;
 
 final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
     private final ModelPart root;
+    private final ModelPart[] parts;
     private final ModelPart body;
     private final ModelPart head;
     private final ModelPart leftArm;
@@ -23,6 +24,7 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
 
     ArenaBossModel(ModelPart root) {
         this.root = root;
+        parts = root.getAllParts().toArray(ModelPart[]::new);
         body = root.getChild("body");
         head = root.getChild("head");
         leftArm = root.getChild("left_arm");
@@ -55,8 +57,17 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
         box(rig.head, "bronze_brow", Tile.TRIM, 0, -3.35F, -2.85F, 5.9F, 1.0F, 0.75F);
         box(rig.head, "crest", Tile.TRIM, 0, -4.45F, -0.75F, 1.35F, 1.7F, 3.0F);
         box(rig.head, "chin_guard", Tile.STEEL, 0, 0.18F, -2.23F, 4.7F, 1.05F, 1.4F);
+        visor(rig.head, -1.73F, -3.1F, 4.85F);
+        box(rig.head, "nasal_guard", Tile.TRIM, 0, -1.27F, -3.57F, 0.62F, 2.78F, 0.51F);
+        box(rig.head, "plume", Tile.ARMOR, 0, -5.55F, 0.4F, 1.13F, 2.5F, 4.5F, -0.29F, 0, 0);
+        box(rig.head, "plume_ridge", Tile.LIGHT, 0, -6.58F, 0.74F, 1.19F, 0.44F, 4.6F, -0.29F, 0, 0);
+        box(rig.head, "plume_tail", Tile.TRIM, 0, -4.45F, 2.95F, 1.02F, 2.8F, 1.42F, 0.53F, 0, 0);
         for (int side : new int[]{-1, 1}) {
             PartDefinition arm = rig.arm(side);
+            box(rig.body, "tasset_" + side, Tile.ARMOR, side * 2.15F, 6.65F, -2.42F, 2.55F, 2.63F, 0.58F,
+                    -0.15F, side * -0.18F, side * -0.1F);
+            box(arm, "shoulder_plate", Tile.STEEL, side * 0.34F, 1.36F, -0.15F, 4.42F, 1.28F, 4.52F, 0, 0, side * 0.24F);
+            box(arm, "rivet", Tile.LIGHT, side * 0.25F, 0.2F, -2.52F, 0.65F, 0.65F, 0.31F, 0, 0, Mth.PI / 4);
             box(arm, "upper_arm", Tile.ARMOR, side * 0.1F, 1.6F, 0, 3.2F, 4.3F, 3.65F);
             box(arm, "bronze_cap", Tile.TRIM, side * 0.25F, 0.1F, -0.25F, 4.3F, 2.25F, 4.3F, 0, 0, side * 0.19F);
             box(arm, "gauntlet", Tile.ARMOR, side * 0.18F, 6.15F, -0.15F, 3.5F, 4.5F, 3.95F);
@@ -70,8 +81,14 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
         box(shield, "right_rim", Tile.TRIM, 2.94F, 0, -0.85F, 0.56F, 11.55F, 0.54F);
         box(shield, "upper_rim", Tile.TRIM, 0, -5.45F, -0.9F, 6.35F, 0.7F, 0.6F);
         box(shield, "lower_rim", Tile.TRIM, 0, 5.45F, -0.9F, 6.35F, 0.7F, 0.6F);
-        box(shield, "diamond_boss", Tile.TRIM, 0, 0, -1.04F, 2.2F, 2.2F, 0.4F, 0, 0, Mth.PI / 4);
-        box(shield, "iron_boss", Tile.STEEL, 0, 0, -1.32F, 0.95F, 0.95F, 0.28F, 0, 0, Mth.PI / 4);
+        box(shield, "sun_axis", Tile.TRIM, 0, 0, -1.06F, 0.54F, 10.3F, 0.34F);
+        box(shield, "diamond_boss", Tile.TRIM, 0, 0, -1.32F, 3.82F, 3.82F, 0.48F, 0, 0, Mth.PI / 4);
+        box(shield, "iron_boss", Tile.JOINT, 0, 0, -1.61F, 2.89F, 2.89F, 0.40F, 0, 0, Mth.PI / 4);
+        box(shield, "amber", Tile.ENERGY, 0, 0, -1.94F, 1.78F, 1.78F, 0.62F, 0, 0, Mth.PI / 4);
+        for (int side : new int[]{-1, 1}) {
+            box(shield, "wing_" + side, Tile.TRIM, side * 2.16F, -4.74F, -1.13F, 1.05F, 3.6F, 0.87F, 0, 0, side * 0.34F);
+            box(shield, "corner_" + side, Tile.STEEL, side * 2.48F, 4.93F, -1.18F, 1.27F, 1.28F, 0.56F);
+        }
     }
 
     private static void stalker(PartDefinition root) {
@@ -83,18 +100,29 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
         box(rig.head, "helmet_brow", Tile.ARMOR, 0, -2.5F, -3.76F, 5.1F, 1.15F, 0.88F, 0.05F, 0, 0);
         box(rig.head, "cheek_left", Tile.JOINT, 1.85F, 0.25F, -3.1F, 1.35F, 1.6F, 1.75F, 0, 0, -0.23F);
         box(rig.head, "cheek_right", Tile.JOINT, -1.85F, 0.25F, -3.1F, 1.35F, 1.6F, 1.75F, 0, 0, 0.23F);
+        visor(rig.head, -1.23F, -4.04F, 4.6F);
+        box(rig.head, "mandible", Tile.ARMOR, 0, 0.06F, -4.0F, 1.3F, 1.78F, 1.0F, 0.22F, 0, 0);
         crystal(rig.body, "spine_left", 1.85F, 0.25F, 2.15F, 1.75F, 5.8F, -0.25F, 0.21F);
         crystal(rig.body, "spine_crown", 0, -0.85F, 2.45F, 1.45F, 6.4F, -0.30F, -0.12F);
         crystal(rig.body, "spine_right", -2.25F, 0.55F, 2.0F, 1.25F, 4.9F, -0.30F, -0.40F);
         for (int side : new int[]{-1, 1}) {
             PartDefinition arm = rig.arm(side);
             box(arm, "slanted_pauldron", Tile.ARMOR, side * 0.22F, 0.3F, -0.25F, 3.5F, 2.25F, 4.25F, 0.14F, 0, side * 0.32F);
+            box(rig.head, "swept_horn_" + side, Tile.ARMOR, side * 2.34F, -3.0F, -0.35F, 1.32F, 1.6F, 5.55F,
+                    0.48F, side * 0.26F, 0);
+            crystal(rig.head, "horn_tip_" + side, side * 2.91F, -3.84F, 1.7F, 0.87F, 2.72F, -0.93F, side * 0.40F);
+            crystal(arm, "shoulder_crystal", side * 1.3F, 0.43F, 0.32F, 1.23F, 3.12F, -0.46F, side * 0.75F);
+            box(rig.body, "carapace_ridge_" + side, Tile.STEEL, side * 1.69F, 1.65F, -2.92F, 3.3F, 0.62F, 0.56F,
+                    0, side * -0.16F, side * -0.52F);
             box(arm, "upper_arm", Tile.JOINT, side * 0.3F, 2.95F, 0, 2.3F, 5.15F, 2.75F, 0, 0, side * -0.07F);
             box(arm, "blade_gauntlet", Tile.ARMOR, side * 0.65F, 6.75F, -0.66F, 2.85F, 4.25F, 3.25F, -0.24F, 0, 0);
             PartDefinition blade = joint(arm, "wrist_blade", side * 0.82F, 6.45F, -2.0F, -0.4F, side * 0.07F, side * 0.18F);
             box(blade, "back_edge", Tile.STEEL, 0, 2.7F, 0.23F, 2.65F, 5.9F, 0.74F);
             box(blade, "crystal_edge", Tile.ENERGY, 0, 3.77F, -0.16F, 1.95F, 7.5F, 0.56F);
             box(blade, "blade_tip", Tile.ENERGY, side * 0.22F, 7.15F, -0.18F, 0.86F, 2.45F, 0.43F, 0, 0, side * 0.3F);
+            box(blade, "outer_talon", Tile.LIGHT, side * 1.54F, 2.65F, -0.13F, 0.57F, 5.9F, 0.64F, 0, 0, side * -0.11F);
+            box(blade, "talon_socket", Tile.ARMOR, side * 1.19F, 0.15F, -0.27F, 1.95F, 1.54F, 1.64F, 0, 0, side * -0.27F);
+            crystal(arm, "elbow_spur", side * 1.7F, 6.48F, 0.56F, 1.3F, 3.34F, -0.37F, side * 0.52F);
             PartDefinition leg = rig.leg(side);
             leg(leg, 8.95F, 2.5F, Tile.JOINT, Tile.ARMOR);
             box(leg, "shard_greave", Tile.ARMOR, side * 0.28F, 5.25F, -1.05F, 2.65F, 4.0F, 1.75F, 0.27F, 0, 0);
@@ -111,6 +139,9 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
         box(rig.body, "turquoise_seal", Tile.ENERGY, 0, 2.36F, -2.71F, 1.66F, 1.66F, 0.48F, 0, 0, Mth.PI / 4);
         box(rig.head, "golden_mask", Tile.HEAD, 0, -1.7F, 0, 4.95F, 5.1F, 4.45F);
         box(rig.head, "headdress", Tile.TRIM, 0, -3.8F, 0, 5.6F, 1.4F, 4.95F);
+        visor(rig.head, -1.8F, -2.35F, 4.52F);
+        box(rig.head, "beard", Tile.TRIM, 0, 0.13F, -2.47F, 1.03F, 2.8F, 0.83F, -0.23F, 0, 0);
+        box(rig.head, "brow_jade", Tile.ENERGY, 0, -3.67F, -2.72F, 1.4F, 1.4F, 0.56F, 0, 0, Mth.PI / 4);
         box(rig.head, "mask_lappet_left", Tile.ARMOR, 2.15F, -0.25F, -0.38F, 1.1F, 3.1F, 2.65F, 0, 0, -0.17F);
         box(rig.head, "mask_lappet_right", Tile.ARMOR, -2.15F, -0.25F, -0.38F, 1.1F, 3.1F, 2.65F, 0, 0, 0.17F);
         PartDefinition halo = joint(rig.head, "sun_disk", 0, -6.6F, 1.36F, 0, 0, 0);
@@ -126,12 +157,24 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
         box(halo, "disk_center", Tile.TRIM, 0, 0, -0.44F, 4.8F, 2.4F, 0.63F);
         box(halo, "disk_shoulders", Tile.TRIM, 0, 0, -0.45F, 4.0F, 3.8F, 0.58F);
         box(halo, "disk_ends", Tile.TRIM, 0, 0, -0.45F, 2.5F, 4.7F, 0.53F);
-        box(halo, "horizontal_spoke", Tile.STEEL, 0, 0, -0.49F, 8.3F, 0.39F, 0.46F);
-        box(halo, "vertical_spoke", Tile.TRIM, 0, 0, -0.49F, 0.43F, 8.75F, 0.47F);
+        box(halo, "horizontal_spoke", Tile.STEEL, 0, 0, -0.88F, 8.3F, 0.39F, 0.46F);
+        box(halo, "vertical_spoke", Tile.TRIM, 0, 0, -0.98F, 0.43F, 8.75F, 0.47F);
+        box(halo, "eye", Tile.ENERGY, 0, 0, -1.34F, 1.94F, 1.94F, 0.52F, 0, 0, Mth.PI / 4);
+        for (int i = 0; i < 8; i++) {
+            float angle = i * Mth.PI / 4;
+            box(halo, "jade_" + i, Tile.LIGHT, 3.72F * Mth.cos(angle), 3.72F * Mth.sin(angle), -0.5F,
+                    0.54F, 0.54F, 0.45F, 0, 0, angle + Mth.PI / 4);
+        }
         for (int side : new int[]{-1, 1}) {
             PartDefinition arm = rig.arm(side);
             box(arm, "carved_shoulder", Tile.PANEL, side * 0.3F, 0.48F, 0, 4.55F, 2.7F, 4.55F, 0, 0, side * 0.12F);
             box(arm, "gilded_shoulder_rim", Tile.TRIM, side * 0.28F, -0.52F, 0, 4.73F, 0.9F, 4.72F, 0, 0, side * 0.12F);
+            box(arm, "jade_cabochon", Tile.ENERGY, side * 0.33F, 0.74F, -2.44F, 1.37F, 1.37F, 0.48F, 0, 0, Mth.PI / 4);
+            box(arm, "sun_wing", Tile.TRIM, side * 1.88F, -1.31F, 0.21F, 1.05F, 3.35F, 3.85F, 0, 0, side * 0.6F);
+            box(rig.body, "gold_stole_" + side, Tile.TRIM, side * 1.84F, 10.2F, -2.53F, 0.38F, 8.55F, 0.72F, 0.05F, 0, 0);
+            box(rig.body, "pectoral_" + side, Tile.CLOTH, side * 1.72F, 1.29F, -2.53F, 3.85F, 1.18F, 0.64F,
+                    0, 0, side * -0.47F);
+            box(arm, "cuff", Tile.CLOTH, 0, 4.69F, -0.12F, 3.65F, 0.8F, 3.93F);
             box(arm, "upper_arm", Tile.ARMOR, 0, 3.1F, 0.04F, 2.8F, 4.65F, 3.2F);
             box(arm, "forearm_bracer", Tile.STEEL, 0, 6.1F, -0.13F, 3.35F, 4.15F, 3.65F);
             box(arm, "bracer_band", Tile.TRIM, 0, 6.94F, -0.12F, 3.5F, 0.78F, 3.8F);
@@ -149,12 +192,27 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
         box(rig.head, "glacial_face", Tile.HEAD, 0, -1.45F, -2.25F, 6.65F, 4.7F, 5.35F, -0.1F, 0, 0);
         box(rig.head, "ice_brow", Tile.ARMOR, 0, -2.64F, -4.62F, 6.4F, 1.15F, 1.2F);
         box(rig.head, "jaw", Tile.STEEL, 0, 0.72F, -4.02F, 5.25F, 1.3F, 2.65F);
+        visor(rig.head, -1.30F, -5.04F, 6.15F);
+        box(rig.body, "frozen_heart", Tile.ENERGY, 0, 3.06F, -3.93F, 2.65F, 2.65F, 1.05F, 0, 0, Mth.PI / 4);
+        crystal(rig.body, "heart_pendant", 0, 4.08F, -3.97F, 1.6F, 2.96F, Mth.PI, 0);
         crystal(rig.body, "dorsal_spire", 1.9F, 0.03F, 3.15F, 3.1F, 9.6F, -0.18F, 0.20F);
         crystal(rig.body, "rear_spire", -1.9F, 0.24F, 3.4F, 2.6F, 7.6F, -0.29F, -0.23F);
         crystal(rig.body, "middle_spire", -0.5F, 0.4F, 2.42F, 2.2F, 6.8F, -0.24F, -0.06F);
         for (int side : new int[]{-1, 1}) {
             PartDefinition arm = rig.arm(side);
             box(arm, "glacial_pauldron", Tile.STEEL, side * 0.55F, 0.8F, -0.2F, 5.15F, 3.75F, 5.1F, -0.2F, 0, side * 0.23F);
+            crystal(rig.head, "tusk_" + side, side * 2.23F, 0.94F, -5.05F, 1.05F, 2.08F, 0.29F, side * 0.25F);
+            box(rig.body, "ice_rib_" + side, Tile.STEEL, side * 3.24F, 3.6F, -3.1F, 4.55F, 1.25F, 1.15F,
+                    0, side * -0.18F, side * -0.59F);
+            box(rig.leg(side), "frost_plate", Tile.STEEL, 0, 3.55F, -1.99F, 2.38F, 2.38F, 0.97F, 0.1F, 0, Mth.PI / 4);
+            box(rig.leg(side), "frost_seal", Tile.LIGHT, 0, 3.53F, -2.48F, 1.16F, 1.16F, 0.54F, 0, 0, Mth.PI / 4);
+            crystal(arm, "shoulder_crown", side * 2.23F, 0.12F, -0.35F, 1.63F, 4.45F, 0.12F, side * 0.90F);
+            crystal(arm, "shoulder_peak", side * -0.46F, -0.45F, 1.68F, 1.63F, 4.78F, -0.27F, side * 0.29F);
+            crystal(arm, "forearm_spur", side * 2.86F, 8.53F, -1.85F, 1.62F, 3.47F, 0.3F, side * 0.71F);
+            for (int finger = -1; finger <= 1; finger++) {
+                box(arm, "knuckle_" + finger, Tile.STEEL, side * 0.95F + finger * 1.48F, 10.63F, -2.67F,
+                        1.25F, 2.45F, 1.83F, -0.21F, 0, 0);
+            }
             box(arm, "upper_arm", Tile.ARMOR, side * 0.65F, 3.8F, 0.1F, 3.7F, 5.7F, 4.0F, 0, 0, side * -0.07F);
             box(arm, "ice_fist", Tile.ARMOR, side * 0.92F, 8.25F, -0.55F, 5.1F, 5.8F, 5.45F, -0.16F, 0, side * 0.11F);
             box(arm, "knuckle_plate", Tile.STEEL, side * 1.18F, 9.45F, -2.94F, 4.32F, 1.25F, 0.85F);
@@ -173,11 +231,27 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
         box(rig.body, "blue_skirt", Tile.CLOTH, 0, 10.3F, -2.14F, 3.9F, 8.3F, 0.5F);
         box(rig.body, "belt_jewel", Tile.ENERGY, 0, 6.0F, -2.44F, 1.35F, 1.37F, 0.55F, 0, 0, Mth.PI / 4);
         box(rig.head, "silver_helm", Tile.HEAD, 0, -1.93F, 0, 4.95F, 5.2F, 4.45F);
+        visor(rig.head, -1.96F, -2.28F, 4.63F);
+        box(rig.head, "face_guard", Tile.STEEL, 0, -1.4F, -2.65F, 0.71F, 4.16F, 0.63F, -0.15F, 0, 0);
+        box(rig.body, "heart_plate", Tile.STEEL, 0, 1.58F, -2.57F, 3.35F, 3.35F, 0.85F, 0, 0, Mth.PI / 4);
+        box(rig.body, "sapphire", Tile.ENERGY, 0, 1.58F, -3.07F, 1.81F, 1.81F, 0.48F, 0, 0, Mth.PI / 4);
         box(rig.head, "crest", Tile.STEEL, 0, -4.51F, 0.36F, 1.05F, 3.15F, 3.4F, -0.29F, 0, 0);
         for (int side : new int[]{-1, 1}) {
             box(rig.head, "helm_fin_" + side, Tile.STEEL, side * 2.08F, -4.35F, -0.14F, 1.08F, 2.85F, 3.2F,
                     -0.12F, 0, side * 0.33F);
+            box(rig.head, "horn_" + side, Tile.ARMOR, side * 2.91F, -5.66F, 0, 1.36F, 3.32F, 1.54F,
+                    -0.12F, 0, side * 0.47F);
+            crystal(rig.head, "ice_horn_" + side, side * 3.59F, -6.91F, 0.26F, 0.98F, 2.43F, -0.31F, side * -0.37F);
+            PartDefinition cloak = joint(rig.body, "cloak_" + side, side * 1.86F, 0.35F, 2.1F, 0.27F, side * 0.2F, -side * 0.21F);
+            box(cloak, "train", Tile.CLOTH, 0, 6.5F, 0, 4.1F, 12.9F, 0.61F);
+            box(cloak, "winter_trim", Tile.STEEL, side * 1.77F, 6.86F, 0, 0.43F, 13.68F, 0.75F);
             PartDefinition arm = rig.arm(side);
+            box(arm, "wing", Tile.ARMOR, side * 1.69F, 0.35F, -0.15F, 4.3F, 1.06F, 4.1F, 0.1F, 0, side * -0.44F);
+            box(arm, "wing_edge", Tile.STEEL, side * 1.68F, 0.83F, -0.18F, 4.32F, 0.52F, 4.21F, 0.1F, 0, side * -0.44F);
+            for (int i = 0; i < 3; i++) {
+                box(arm, "ermine_" + i, Tile.STEEL, side * (i * 1.02F - 0.82F), -0.35F + i * 0.32F,
+                        -2.17F, 1.16F, 1.95F, 0.85F, -0.25F, 0, side * 0.48F);
+            }
             box(arm, "fur_mantle", Tile.STEEL, side * 0.45F, -0.24F, 0, 4.55F, 1.85F, 4.65F, 0.02F, 0, side * 0.33F);
             box(arm, "pauldron_layer", Tile.TRIM, side * 0.38F, 1.1F, 0.0F, 3.75F, 1.55F, 3.9F, -0.12F, 0, side * 0.24F);
             box(arm, "arm", Tile.JOINT, side * 0.18F, 3.1F, 0, 2.6F, 5.4F, 3.0F);
@@ -188,7 +262,12 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
             leg(leg, 9.4F, 2.48F, Tile.JOINT, Tile.STEEL);
             box(leg, "silver_greave", Tile.STEEL, 0, 6.63F, -1.16F, 2.55F, 4.4F, 1.25F, 0.10F, 0, 0);
         }
-        PartDefinition glaive = joint(rig.leftArm, "glaive", 1.65F, 6.15F, -2.65F, -0.10F, 0, 0.09F);
+        PartDefinition glaive = joint(rig.leftArm, "glaive", 1.38F, 6.15F, -2.08F, -0.10F, 0, 0.28F);
+        box(glaive, "grip", Tile.ARMOR, -0.54F, 0, 0.31F, 1.95F, 1.84F, 1.83F);
+        for (int side : new int[]{-1, 1}) {
+            box(glaive, "wing_" + side, Tile.STEEL, side * 1.24F, -8.81F, 0, 2.91F, 0.75F, 1.27F, 0, 0, side * -0.69F);
+        }
+        box(glaive, "rune", Tile.LIGHT, 0, -8.41F, -0.82F, 0.94F, 0.94F, 0.42F, 0, 0, Mth.PI / 4);
         box(glaive, "haft", Tile.JOINT, 0, -0.94F, 0, 0.92F, 16.7F, 0.92F);
         box(glaive, "tip_socket", Tile.STEEL, 0, -8.55F, 0, 1.68F, 1.85F, 1.25F);
         PartDefinition blade = joint(glaive, "upper_blade", 0, -9.4F, 0, -0.12F, 0.21F, 0.29F);
@@ -210,6 +289,11 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
         box(rig.body, "belt_latch", Tile.STEEL, 0, 7.4F, -2.95F, 2.15F, 2.5F, 0.85F);
         box(rig.head, "kiln_helmet", Tile.HEAD, 0, -1.45F, -0.8F, 6.05F, 4.65F, 5.3F);
         box(rig.head, "visor_arch", Tile.JOINT, 0, -3.0F, -3.26F, 6.45F, 1.25F, 1.08F);
+        visor(rig.head, -1.73F, -3.54F, 5.84F);
+        for (int i = -1; i <= 1; i++) {
+            box(rig.body, "grate_" + i, Tile.JOINT, i * 1.13F, 4.0F, -3.58F, 0.31F, 3.76F, 0.46F);
+            box(rig.head, "respirator_" + i, Tile.STEEL, i * 0.91F, -0.05F, -3.51F, 0.55F, 1.64F, 0.55F);
+        }
         flue(rig.head, "main_flue", -0.2F, -3.6F, 1.10F, 5.5F);
         flue(rig.head, "secondary_flue", 2.13F, -3.25F, 1.44F, 3.15F);
         flue(rig.body, "rear_flue", -3.78F, 0.26F, 2.35F, 6.1F);
@@ -217,6 +301,19 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
             PartDefinition arm = rig.arm(side);
             box(arm, "shoulder_furnace", Tile.VENT, side * 0.55F, 0.72F, 0.1F, 5.4F, 4.65F, 5.35F);
             box(arm, "shoulder_top", Tile.STEEL, side * 0.55F, -1.5F, 0.08F, 5.78F, 1.15F, 5.75F);
+            box(arm, "kiln_roof", Tile.ARMOR, side * 0.55F, -2.29F, 0.05F, 4.73F, 0.83F, 4.79F);
+            box(arm, "kiln_cap", Tile.JOINT, side * 0.55F, -2.82F, 0.05F, 3.57F, 0.73F, 3.6F);
+            box(arm, "side_rib", Tile.JOINT, side * 3.18F, 0.72F, 0.08F, 0.51F, 3.67F, 0.6F);
+            box(arm, "piston", Tile.STEEL, side * 2.81F, 5.15F, 0.12F, 0.82F, 4.53F, 1.67F, 0, 0, side * -0.11F);
+            box(arm, "hammer_band", Tile.STEEL, side * 0.75F, 6.81F, -0.11F, 5.12F, 1.02F, 5.29F);
+            box(rig.body, "brace_" + side, Tile.STEEL, side * 3.19F, 2.26F, -3.21F, 1.03F, 4.24F, 0.86F,
+                    0, 0, side * 0.61F);
+            for (int i = 0; i < 3; i++) {
+                box(arm, "finger_" + i, Tile.JOINT, side * 0.78F + (i - 1) * 1.5F, 10.52F, -2.98F,
+                        1.22F, 2.85F, 1.51F, -0.13F, 0, 0);
+                box(arm, "finger_seam_" + i, Tile.LIGHT, side * 0.78F + (i - 1) * 1.5F, 10.29F, -3.76F,
+                        1.18F, 0.34F, 0.31F, -0.13F, 0, 0);
+            }
             box(arm, "shoulder_foot", Tile.STEEL, side * 0.55F, 2.83F, 0.08F, 5.6F, 1.00F, 5.65F);
             box(arm, "inner_vent_rib", Tile.JOINT, side * -0.75F, 0.82F, -2.63F, 0.46F, 3.45F, 0.38F);
             box(arm, "outer_vent_rib", Tile.JOINT, side * 1.95F, 0.82F, -2.65F, 0.46F, 3.45F, 0.38F);
@@ -225,7 +322,9 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
             box(arm, "gauntlet_ember_seam", Tile.VENT, side * 0.72F, 8.1F, -2.9F, 3.8F, 1.45F, 0.35F);
             PartDefinition leg = rig.leg(side);
             leg(leg, 7.9F, 4.3F, Tile.ARMOR, Tile.JOINT);
-            box(leg, "shin_ember_seam", Tile.VENT, 0, 6.6F, -2.00F, 3.35F, 1.18F, 0.4F);
+            box(leg, "knee_cap", Tile.STEEL, 0, 3.88F, -2.6F, 3.36F, 2.42F, 0.91F, 0.12F, 0, 0);
+            box(leg, "knee_vent", Tile.LIGHT, 0, 3.88F, -3.07F, 2.56F, 0.48F, 0.25F);
+            box(leg, "boot_vent", Tile.VENT, 0, 6.73F, -4.41F, 3.49F, 0.44F, 0.32F);
         }
     }
 
@@ -244,6 +343,23 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
         box(rig.head, "crown_base", Tile.TRIM, 0, -3.9F, -0.18F, 6.25F, 1.42F, 5.32F);
         box(rig.head, "visor_brow", Tile.JOINT, 0, -2.45F, -2.82F, 5.63F, 0.73F, 0.61F);
         box(rig.head, "chin_guard", Tile.ARMOR, 0, 0.10F, -2.13F, 3.6F, 1.98F, 1.19F);
+        visor(rig.head, -1.36F, -2.93F, 5.2F);
+        box(rig.head, "mask_spine", Tile.ARMOR, 0, -0.81F, -3.27F, 0.69F, 3.85F, 0.61F, -0.08F, 0, 0);
+        box(rig.head, "diadem", Tile.STEEL, 0, -4.06F, -3.08F, 1.82F, 1.82F, 0.48F, 0, 0, Mth.PI / 4);
+        box(rig.head, "diadem_stone", Tile.ENERGY, 0, -4.06F, -3.37F, 1.18F, 1.18F, 0.51F, 0, 0, Mth.PI / 4);
+        crystal(rig.body, "pendant", 0, 5.27F, -3.12F, 1.08F, 3.75F, Mth.PI, 0);
+        PartDefinition orbit = joint(rig.body, "eclipse", 0, -2.35F, 3.93F, 0, 0, 0);
+        for (int i = 0; i < 32; i++) {
+            float angle = Mth.TWO_PI * i / 32;
+            float x = 7.45F * Mth.cos(angle);
+            float y = 7.45F * Mth.sin(angle);
+            if (i % 4 == 0) {
+                box(orbit, "satellite_" + i, Tile.ENERGY, x, y, 0, 1.21F, 1.21F, 1.21F, 0, 0, angle + Mth.PI / 4);
+            } else {
+                box(orbit, "arc_" + i, Tile.TRIM, x, y, 0, 0.64F, 1.54F, 0.68F, 0, 0, angle);
+                box(orbit, "arc_light_" + i, Tile.LIGHT, x, y, -0.38F, 0.22F, 1.53F, 0.21F, 0, 0, angle);
+            }
+        }
         crystal(rig.head, "crown_front", 0, -4.25F, -1.73F, 1.20F, 4.35F, 0.01F, 0);
         crystal(rig.head, "crown_left_high", -1.12F, -4.33F, 0.26F, 1.40F, 6.75F, -0.10F, -0.08F);
         crystal(rig.head, "crown_right_high", 1.29F, -4.26F, 0.16F, 1.32F, 6.95F, -0.03F, 0.08F);
@@ -254,10 +370,21 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
             box(arm, "outer_pauldron", Tile.ARMOR, side * 0.75F, 0.34F, 0.14F, 5.5F, 2.7F, 5.65F, 0.10F, 0, side * -0.31F);
             box(arm, "silver_pauldron_rim", Tile.STEEL, side * 1.39F, 1.8F, -0.06F, 5.18F, 0.76F, 5.45F, 0.10F, 0, side * -0.48F);
             box(arm, "pauldron_fin", Tile.PANEL, side * 2.58F, -0.85F, 1.0F, 2.03F, 3.5F, 3.4F, 0.15F, 0, side * 0.53F);
+            box(arm, "pauldron_blade", Tile.ARMOR, side * 2.77F, -1.48F, -0.18F, 1.52F, 5.34F, 2.97F,
+                    0.16F, 0, side * 0.79F);
+            box(arm, "pauldron_edge", Tile.STEEL, side * 2.81F, -1.45F, -1.82F, 0.56F, 5.22F, 0.47F,
+                    0.16F, 0, side * 0.79F);
+            box(arm, "royal_seal", Tile.ENERGY, side * 0.38F, 0.45F, -2.95F, 1.43F, 1.43F, 0.63F, 0, 0, Mth.PI / 4);
+            box(arm, "vambrace", Tile.PANEL, side * 0.34F, 8.2F, -2.41F, 2.59F, 3.44F, 0.64F, 0.1F, 0, side * -0.18F);
+            box(arm, "sigil", Tile.LIGHT, side * 0.34F, 8.16F, -2.82F, 1.1F, 1.1F, 0.29F, 0, 0, Mth.PI / 4);
+            box(rig.body, "tabard_edge_" + side, Tile.TRIM, side * 2.27F, 11.35F, -2.64F, 0.37F, 12.06F, 0.58F,
+                    0.035F, 0, 0);
+            box(rig.body, "coat_" + side, Tile.CLOTH, side * 3.78F, 10.98F, -1.87F, 2.89F, 9.82F, 1.01F,
+                    0.08F, side * -0.28F, side * -0.19F);
             box(arm, "upper_arm", Tile.CLOTH, side * 0.32F, 3.7F, 0.12F, 3.0F, 6.65F, 3.6F);
             box(arm, "gauntlet", Tile.ARMOR, side * 0.30F, 8.2F, -0.31F, 3.6F, 4.74F, 4.17F, 0.1F, 0, 0);
             box(arm, "gauntlet_rim", Tile.STEEL, side * 0.30F, 7.34F, -0.31F, 3.85F, 0.7F, 4.35F, 0.1F, 0, side * 0.2F);
-            PartDefinition cape = joint(rig.body, "cape_" + side, side * 2.65F, 0.75F, 2.3F, 0.19F, side * 0.19F, side * 0.095F);
+            PartDefinition cape = joint(rig.body, "cape_" + side, side * 2.65F, 0.75F, 2.3F, 0.26F, side * 0.19F, -side * 0.19F);
             box(cape, "upper_velvet", Tile.CLOTH, side * 0.5F, 5.2F, 0, 4.65F, 10.2F, 1.14F);
             box(cape, "lower_velvet", Tile.CLOTH, side * 0.68F, 12.66F, 0.08F, 4.15F, 5.85F, 0.91F);
             box(cape, "outer_edge", Tile.PANEL, side * 2.67F, 8.75F, 0.12F, 0.83F, 16.0F, 1.05F);
@@ -276,6 +403,16 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
                 joint(root, "right_leg", -hipX, hipY, 0, 0, 0, 0));
     }
 
+    private static void visor(PartDefinition head, float y, float z, float width) {
+        box(head, "visor", Tile.JOINT, 0, y, z, width, 1.33F, 0.46F);
+        for (int side : new int[]{-1, 1}) {
+            box(head, "eye_" + side, Tile.LIGHT, side * width * 0.24F, y, z - 0.29F,
+                    width * 0.30F, 0.46F, 0.18F, 0, 0, side * -0.21F);
+            box(head, "brow_" + side, Tile.ARMOR, side * width * 0.26F, y - 0.56F, z - 0.31F,
+                    width * 0.51F, 0.48F, 0.48F, 0, 0, side * -0.24F);
+        }
+    }
+
     private static void leg(PartDefinition parent, float length, float width, Tile material, Tile boot) {
         box(parent, "leg", material, 0, length * 0.46F, 0, width * 0.82F, length * 0.92F, width * 0.88F);
         box(parent, "knee_plate", material, 0, length * 0.49F, -width * 0.34F, width, length * 0.29F, width * 0.55F);
@@ -291,8 +428,10 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
 
     private static void crystal(PartDefinition parent, String name, float x, float y, float z,
                                 float width, float height, float pitch, float tilt) {
-        PartDefinition jewel = joint(parent, name, x, y, z, pitch, Mth.PI / 4, tilt);
+        PartDefinition jewel = joint(parent, name, x, y, z, pitch, 0.42F, tilt);
         box(jewel, "prism", Tile.ENERGY, 0, -height * 0.34F, 0, width, height * 0.68F, width * 0.88F);
+        box(jewel, "vein", Tile.LIGHT, -width * 0.49F, -height * 0.39F, -width * 0.12F,
+                width * 0.11F, height * 0.54F, width * 0.36F);
         box(jewel, "bevel", Tile.ENERGY, 0, -height * 0.74F, 0, width * 0.78F, height * 0.18F, width * 0.68F);
         box(jewel, "facet", Tile.ENERGY, 0, -height * 0.87F, 0, width * 0.53F, height * 0.14F, width * 0.47F);
         box(jewel, "tip", Tile.STEEL, 0, -height * 0.96F, 0, width * 0.25F, height * 0.09F, width * 0.25F);
@@ -325,6 +464,7 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
         CLOTH(16, 13, 5, 7, 3),
         STEEL(0, 23, 4, 4, 2),
         ENERGY(12, 23, 4, 4, 2),
+        LIGHT(15, 25, 1, 1, 1),
         VENT(24, 23, 2, 5, 2);
 
         final int u;
@@ -360,7 +500,9 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
 
     @Override
     public void setupAnim(ArenaBoss boss, float limbSwing, float limbAmount, float age, float yaw, float pitch) {
-        root.getAllParts().forEach(ModelPart::resetPose);
+        for (ModelPart part : parts) {
+            part.resetPose();
+        }
         float step = Mth.cos(limbSwing * 0.65F) * Math.min(limbAmount, 1.0F);
         float breath = Mth.sin(age * 0.08F) * 0.08F;
         head.yRot = Mth.clamp(yaw, -55, 55) * Mth.DEG_TO_RAD;
@@ -373,19 +515,63 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
         leftArm.zRot = -0.12F + breath;
         rightArm.zRot = 0.12F - breath;
 
-        if (boss.isCharging()) {
-            float charge = Mth.sin(age * 0.43F) * 0.12F;
-            rightArm.xRot = -1.68F + charge;
-            leftArm.xRot = boss.kind() == BossKind.BULWARK ? -0.69F : -1.15F - charge;
-            body.xRot = -0.12F;
-        } else if (attackTime > 0) {
-            float swing = Mth.sin(Mth.sqrt(attackTime) * Mth.PI) * 1.7F;
-            if (boss.kind() == BossKind.WINTERBLADE) {
-                leftArm.xRot -= swing;
-            } else {
-                rightArm.xRot -= swing;
+        float charge = (float) Mth.smoothstep(boss.chargeProgress(age));
+        float swing = Mth.sin(Mth.sqrt(attackTime) * Mth.PI);
+        body.xRot = swing * 0.16F - charge * 0.1F;
+        switch (boss.kind()) {
+            case BULWARK -> {
+                leftArm.xRot = -0.15F - charge * 0.63F;
+                leftArm.yRot = 0.25F + charge * 0.43F;
+                leftArm.getChild("tower_shield").xRot += charge * 0.67F;
+                rightArm.xRot -= charge * 2.1F + swing * 1.36F;
+                body.yRot += 0.27F * (charge - swing);
             }
-            body.xRot = attackTime * 0.22F;
+            case STALKER -> {
+                body.xRot += 0.22F;
+                rightArm.xRot -= 0.32F + charge * 1.41F + swing * 0.37F;
+                leftArm.xRot -= 0.15F + charge * 1.04F + swing * 0.93F;
+                leftArm.yRot += swing * 0.38F - charge * 0.85F;
+                rightArm.yRot -= swing * 0.39F - charge * 0.85F;
+            }
+            case SUNKEEPER -> {
+                head.getChild("sun_disk").zRot = age * 0.018F;
+                raiseArms(charge * 1.93F + swing * 1.31F, charge * 0.64F);
+            }
+            case GLACIER -> {
+                raiseArms(0.14F + charge * 2.46F + swing * 1.47F, 0.15F + charge * 0.26F);
+                body.xRot += swing * 0.21F;
+            }
+            case WINTERBLADE -> {
+                flutter("cloak_", age, charge);
+                leftArm.xRot = -0.18F - charge * 1.12F - swing * 1.58F;
+                leftArm.getChild("glaive").zRot += 0.12F + charge * 0.87F - swing * 0.93F;
+                rightArm.xRot -= charge * 1.56F;
+                body.yRot += (charge - swing) * 0.32F;
+            }
+            case FORGE_WARDEN -> {
+                rightArm.xRot -= charge * 2.31F + swing * 1.48F;
+                leftArm.xRot -= charge * 0.92F + swing * 1.27F;
+                body.yRot += 0.3F * (swing - charge);
+            }
+            case ECLIPSE_KING -> {
+                flutter("cape_", age, charge);
+                ModelPart halo = body.getChild("eclipse");
+                halo.zRot = -age * 0.014F;
+                halo.y += breath * 6 - charge * 1.3F;
+                raiseArms(0.2F + charge * 1.90F + swing * 1.26F, 0.12F + charge * 0.74F);
+            }
         }
+    }
+
+    private void raiseArms(float lift, float spread) {
+        leftArm.xRot -= lift;
+        rightArm.xRot -= lift;
+        leftArm.yRot -= spread;
+        rightArm.yRot += spread;
+    }
+
+    private void flutter(String name, float age, float charge) {
+        body.getChild(name + "1").xRot += 0.09F * Mth.sin(age * 0.13F) + charge * 0.27F;
+        body.getChild(name + "-1").xRot += 0.09F * Mth.sin(age * 0.13F + 1.2F) + charge * 0.27F;
     }
 }

@@ -48,6 +48,7 @@ public final class BossEncounters {
 
     public static void register(IEventBus modBus) {
         ENTITIES.register(modBus);
+        AttackParticleOptions.PARTICLES.register(modBus);
         modBus.addListener(BossEncounters::registerAttributes);
         NeoForge.EVENT_BUS.addListener(BossEncounters::tickLevel);
     }
