@@ -66,22 +66,22 @@ public final class BossAttackParticle extends Particle {
 
     private void scatter() {
         ParticleOptions spark = switch (attack) {
-            case SWING -> ParticleTypes.CRIT;
-            case CLEAVE -> AMETHYST;
-            case SUN -> ParticleTypes.END_ROD;
-            case FROST, CROSS -> ParticleTypes.SNOWFLAKE;
-            case FORGE -> ParticleTypes.FLAME;
-            case ECLIPSE -> ParticleTypes.REVERSE_PORTAL;
+            case SWING, SHIELD_WAVE, SHIELD_DISC -> ParticleTypes.CRIT;
+            case CLEAVE, TRIPLE_CUT -> AMETHYST;
+            case SUN, SUNBURST -> ParticleTypes.END_ROD;
+            case FROST, CROSS, ICE_RIFT, WINTER_WALTZ -> ParticleTypes.SNOWFLAKE;
+            case FORGE, ERUPTION -> ParticleTypes.FLAME;
+            case ECLIPSE, VOID_STAR, SINGULARITY -> ParticleTypes.REVERSE_PORTAL;
         };
         int count = attack == BossAttack.SWING ? 5 : 9;
         for (int i = 0; i < count; i++) {
             float angle = direction;
             float offset = 0;
-            if (width > 0) {
-                if (attack == BossAttack.CROSS) {
-                    angle += random.nextInt(4) * Mth.HALF_PI;
-                }
+            if (attack.rays() > 0) {
+                angle += attack.rayAngle(random.nextInt(attack.rays()));
                 offset = (random.nextFloat() * 2 - 1) * width * 0.75F;
+            } else if (attack == BossAttack.SHIELD_WAVE) {
+                angle += (random.nextFloat() * 2 - 1) * BossAttack.SHIELD_HALF_ANGLE;
             } else {
                 angle += random.nextFloat() * Mth.TWO_PI;
             }
@@ -102,12 +102,14 @@ public final class BossAttackParticle extends Particle {
         float progress = Mth.clamp(time / lifetime, 0, 1);
         float ticksLeft = remaining - time;
         float intensity = remaining == 0 ? 1 - progress * progress : 0.73F + 0.22F * Mth.cos(ticksLeft * 0.7F);
-        if (width > 0) {
-            int lanes = attack == BossAttack.CROSS ? 4 : 1;
-            for (int i = 0; i < lanes; i++) {
-                lane(buffer, pose, ticksLeft, intensity, progress);
-                pose.rotateY(Mth.HALF_PI);
+        if (attack.rays() > 0) {
+            for (int i = 0; i < attack.rays(); i++) {
+                lane(buffer, new Matrix4f(pose).rotateY(-attack.rayAngle(i)), ticksLeft, intensity, progress);
             }
+            return;
+        }
+        if (attack == BossAttack.SHIELD_WAVE) {
+            shieldWave(buffer, pose, ticksLeft, intensity, progress);
             return;
         }
 
@@ -128,6 +130,34 @@ public final class BossAttackParticle extends Particle {
         }
     }
 
+    private void shieldWave(VertexConsumer out, Matrix4f pose, float ticksLeft, float alpha, float progress) {
+        float half = BossAttack.SHIELD_HALF_ANGLE;
+        band(out, pose, 0, range, -half, 2 * half, 0, tint(0.12F * alpha), tint(0.32F * alpha));
+        band(out, pose, range - 0.12F, range, -half, 2 * half, 0, tint(alpha), white(alpha));
+        for (int side = -1; side <= 1; side += 2) {
+            strip(out, new Matrix4f(pose).rotateY(side * half), 0, range, 0, 0.05F, 0.05F, 0, tint(alpha));
+        }
+        if (remaining > 0) {
+            float phase = Mth.frac(-ticksLeft * 0.1F);
+            for (float r = 0.15F + phase * 1.7F; r < range - 0.2F; r += 1.7F) {
+                band(out, pose, r, r + 0.14F, -half, 2 * half, 0, tint(0), tint(alpha));
+            }
+        } else {
+            float front = range * (1 - (1 - progress) * (1 - progress));
+            float height = Mth.sin(Mth.sqrt(progress) * Mth.PI);
+            for (int i = 0; i < 3; i++) {
+                float r = Math.max(0.05F, front - i * 0.34F);
+                band(out, pose, Math.max(0, r - 0.82F), r, -half, 2 * half, height * (0.1F + 0.44F * i),
+                        tint(0), tint(alpha));
+                band(out, pose, r - 0.04F, r, -half, 2 * half, height * (0.1F + 0.44F * i), white(alpha), white(alpha));
+            }
+            for (int i = -4; i <= 4; i++) {
+                var p = new Matrix4f(pose).rotateY(half * i * 0.22F);
+                spike(out, p, front, 0, 0.26F * height, height * 0.8F, 0.47F, alpha);
+            }
+        }
+    }
+
     private void rim(VertexConsumer out, Matrix4f pose, float radius, int side, float alpha) {
         // A dark keyline keeps the edge readable against snow and pale temple floors.
         band(out, pose, radius - 0.09F, radius + 0.09F, 0, Mth.TWO_PI, 0, shade(0x160F25, alpha), shade(0x160F25, alpha));
@@ -143,7 +173,7 @@ public final class BossAttackParticle extends Particle {
     private void lane(VertexConsumer out, Matrix4f pose, float ticksLeft, float alpha, float progress) {
         boolean cross = attack == BossAttack.CROSS;
         float start = cross ? width : 0;
-        strip(out, pose, 0, range, 0, width, width, 0, tint(alpha * (cross ? 0.10F : 0.16F)));
+        strip(out, pose, 0, range, 0, width, width, 0, tint(alpha * (attack.rays() > 1 ? 0.10F : 0.16F)));
         strip(out, pose, range - 0.09F, range, 0, width, width, 0, tint(alpha));
         if (!cross) {
             strip(out, pose, 0, 0.09F, 0, width, width, 0, tint(alpha));
@@ -167,11 +197,38 @@ public final class BossAttackParticle extends Particle {
                     float pos = 0.9F + i * 1.07F;
                     spike(out, pose, pos, i % 2 == 0 ? 0.46F : -0.46F, 0.23F, rise * (1.55F - i * 0.14F), 0.75F * rise, alpha);
                 }
+            } else if (attack == BossAttack.SHIELD_DISC) {
+                float pos = range * Math.min(1, progress * 1.5F);
+                var disc = new Matrix4f(pose).translate(pos, 1.08F, 0).rotateX(0.36F).rotateY(progress * Mth.TWO_PI);
+                band(out, disc, 0, width, 0, Mth.TWO_PI, 0, white(alpha), tint(alpha));
+                column(out, disc, 0, -0.14F, width, 0, width, tint(alpha), white(alpha));
+                for (int i = 0; i < 4; i++) {
+                    diamond(out, disc, i * Mth.HALF_PI, 0.56F, 0.55F, 0.13F, white(alpha));
+                }
+                strip(out, pose, Math.max(0, pos - 3.2F), pos, 0, 0, width, 1.04F, tint(0.55F * alpha));
+            } else if (attack == BossAttack.SUNBURST) {
+                float beam = rise * 0.66F;
+                for (int i = 0; i < 4; i++) {
+                    var ray = new Matrix4f(pose).translate(0, 0.87F, 0).rotateX(i * Mth.HALF_PI + progress * Mth.PI);
+                    strip(out, ray, 0, range, 0, beam, beam * 0.42F, 0, tint(alpha * 0.7F));
+                    strip(out, ray, 0, range, 0, beam * 0.33F, beam * 0.21F, 0.01F, white(alpha));
+                }
+                column(out, pose, range - 0.46F, 0, 0.43F * rise, 4 * rise, 0.17F * rise, white(alpha), tint(0));
+            } else if (attack == BossAttack.VOID_STAR) {
+                for (int i = 1; i <= 5; i++) {
+                    float pos = range * i / 5.5F;
+                    float height = rise * (1.3F + i * 0.23F);
+                    float radius = 0.66F * rise;
+                    column(out, pose, pos, 0, 0, height, radius, tint(alpha), shade(0x290942, alpha));
+                    column(out, pose, pos, height, radius, height * 1.6F, 0, shade(0x290942, alpha), white(alpha));
+                    diamond(out, pose, 0, pos, 1.68F, 0.71F, tint(alpha));
+                }
             } else {
                 // Three blades tear forward together, leaving a tapered trail.
                 float tip = range * Math.min(1, progress * 3);
                 float tail = range * progress * progress;
-                for (int i = -1; i <= 1; i++) {
+                int blades = attack == BossAttack.TRIPLE_CUT ? 0 : 1;
+                for (int i = -blades; i <= blades; i++) {
                     Matrix4f cut = new Matrix4f(pose).translate(0, rise * (1.45F - Math.abs(i) * 0.67F), i * 0.72F)
                             .rotateX(-0.89F);
                     for (int face = 0; face < 2; face++) {
@@ -212,6 +269,46 @@ public final class BossAttackParticle extends Particle {
                     spike(out, pose, radius - 0.16F, 0.34F, 0.24F * rise, 1.33F * rise, -0.27F * rise, alpha);
                     spike(out, pose, radius + 0.16F, -0.28F, 0.2F * rise, 1.09F * rise, 0.82F * rise, alpha);
                     pose.rotateY(Mth.PI / 6);
+                }
+            }
+            case ICE_RIFT -> {
+                spike(out, pose, 0, 0, 0.81F * rise, 3.32F * rise, 0.85F * rise, alpha);
+                for (int i = 0; i < 7; i++) {
+                    spike(out, pose, 0.93F, 0, 0.4F * rise, (1.48F + 0.55F * Mth.sin(i * 4)) * rise, 0.58F * rise, alpha);
+                    pose.rotateY(Mth.TWO_PI / 7);
+                }
+            }
+            case WINTER_WALTZ -> {
+                for (int i = 0; i < 4; i++) {
+                    float angle = i * Mth.HALF_PI + progress * Mth.TWO_PI;
+                    float radius = range - i * 0.93F;
+                    float h = (0.45F + 0.42F * i) * rise;
+                    band(out, pose, radius - 1.12F, radius, angle, 2.4F, h, tint(0), tint(alpha));
+                    band(out, pose, radius - 0.10F, radius, angle, 2.4F, h, white(alpha), white(alpha));
+                    diamond(out, pose, angle + 2.4F, radius - 0.4F, 1.4F, 0.24F, tint(alpha));
+                }
+            }
+            case ERUPTION -> {
+                column(out, pose, 0, 0, 1.57F * rise, 5.65F * rise, 0.38F * rise, tint(alpha), shade(0xFFA519, 0));
+                column(out, pose, 0, 0, 0.92F * rise, 4.12F * rise, 0.15F * rise, white(alpha), shade(0xFFC61C, alpha * 0.2F));
+                for (int i = 0; i < 8; i++) {
+                    float r = rise * 1.36F;
+                    float h = (2.61F + 0.83F * Mth.sin(i * 4)) * rise;
+                    column(out, pose, r, h - rise, 0.02F, h, 0.18F * rise, tint(0), white(alpha));
+                    pose.rotateY(Mth.PI / 4);
+                }
+            }
+            case SINGULARITY -> {
+                float r = 1.7F * rise;
+                float h = 1.85F;
+                int core = shade(0x100820, alpha);
+                column(out, pose, 0, h - r, 0, h, r, tint(alpha), core);
+                column(out, pose, 0, h, r, h + r, 0, core, tint(alpha));
+                for (int side = -1; side <= 1; side += 2) {
+                    var orbit = new Matrix4f(pose).translate(0, h, 0).rotateY(side * progress * 4).rotateX(side * 0.55F);
+                    float edge = r + 1.55F * alpha;
+                    band(out, orbit, r * 0.94F, edge, 0, Mth.TWO_PI, 0, white(alpha), tint(0));
+                    band(out, orbit, edge, edge + 0.1F, 0, Mth.TWO_PI, 0, tint(alpha), white(alpha));
                 }
             }
             case FORGE -> {

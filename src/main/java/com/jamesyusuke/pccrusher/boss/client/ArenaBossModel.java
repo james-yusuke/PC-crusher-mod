@@ -1,6 +1,7 @@
 package com.jamesyusuke.pccrusher.boss.client;
 
 import com.jamesyusuke.pccrusher.boss.ArenaBoss;
+import com.jamesyusuke.pccrusher.boss.BossAttack;
 import com.jamesyusuke.pccrusher.boss.BossKind;
 import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -526,6 +527,10 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
         }
 
         float charge = (float) Mth.smoothstep(boss.chargeProgress(age));
+        BossAttack cast = boss.animatedAttack();
+        if (cast != null && signature(cast, boss.isCharging(), charge, boss.strikeProgress(age), age)) {
+            return;
+        }
         float swing = Mth.sin(Mth.sqrt(attackTime) * Mth.PI);
         float followThrough = Mth.sin(attackTime * Mth.TWO_PI);
         head.xRot += 0.12F * swing - charge * 0.07F;
@@ -586,6 +591,127 @@ final class ArenaBossModel extends HierarchicalModel<ArenaBoss> {
                 raiseArms(0.2F + charge * 1.90F + swing * 1.26F, 0.12F + charge * 0.74F);
             }
         }
+    }
+
+    // Wind up, strike in the first third of the swing, then settle back into the walking pose.
+    private boolean signature(BossAttack cast, boolean charging, float charge, float time, float age) {
+        float ready = charging ? charge : 1 - (float) Mth.smoothstep(Math.min(1, time * 2.8F));
+        float strike = Mth.sin(Mth.sqrt(time) * Mth.PI);
+        float spin = (float) Mth.smoothstep(time) * Mth.TWO_PI;
+        float pulse = Mth.sin(age * 0.55F) * ready;
+        switch (cast) {
+            case SHIELD_WAVE -> {
+                // Keep the shield vertical as the elbow rises. Turn the entire stance into the bash.
+                root.yRot = 0.48F * ready - 0.67F * strike;
+                head.yRot -= root.yRot;
+                leftArm.xRot = -1.05F * ready - 1.56F * strike;
+                leftArm.getChild("tower_shield").xRot -= leftArm.xRot;
+                leftArm.yRot = 0.83F * ready - 0.18F * strike;
+                leftArm.z -= 3.2F * strike;
+                rightArm.xRot += 0.78F * strike - 0.54F * ready;
+                leftLeg.xRot = -0.48F * strike;
+                rightLeg.xRot = 0.48F * strike;
+                body.xRot = 0.33F * strike;
+                body.y += ready;
+                head.y += ready;
+            }
+            case SHIELD_DISC -> {
+                root.yRot = -0.84F * ready + 0.72F * strike;
+                head.yRot -= root.yRot;
+                leftArm.xRot = -1.23F * ready - 1.6F * strike;
+                leftArm.yRot = -0.98F * ready + 0.32F * strike;
+                leftArm.getChild("tower_shield").zRot += 1.46F * ready + spin;
+                rightArm.xRot -= 0.66F * ready;
+                rightArm.zRot += 0.77F * strike;
+                rightLeg.xRot = -0.35F * strike;
+            }
+            case TRIPLE_CUT -> {
+                root.yRot = -0.46F * ready + spin;
+                body.xRot = 0.41F * ready - 0.18F * strike;
+                head.z -= 1.7F * ready;
+                leftArm.xRot = -1.3F * ready - 0.63F * strike;
+                rightArm.xRot = -1.62F * ready - 1.23F * strike;
+                leftArm.yRot = 0.87F * ready - 1.32F * strike;
+                rightArm.yRot = -0.87F * ready + 1.32F * strike;
+                leftArm.getChild("wrist_blade").zRot += 0.71F * ready;
+                rightArm.getChild("wrist_blade").zRot -= 0.71F * ready;
+                leftLeg.xRot = -0.64F * strike;
+                rightLeg.xRot = 0.72F * strike;
+            }
+            case SUNBURST -> {
+                ModelPart disk = head.getChild("sun_disk");
+                disk.y -= 2.5F * ready + 0.38F * pulse;
+                disk.zRot = age * 0.018F + ready * (1.35F + 0.28F * Mth.sin(age * 0.21F)) + spin;
+                root.y -= 3.1F * ready + 0.38F * pulse;
+                head.xRot -= 0.36F * ready;
+                raiseArms(2.5F * ready, -0.42F * ready);
+                leftArm.zRot -= 1.52F * strike;
+                rightArm.zRot += 1.52F * strike;
+                leftLeg.xRot = -0.26F * ready;
+                rightLeg.xRot = 0.26F * ready;
+            }
+            case ICE_RIFT -> {
+                body.getChild("dorsal_spire").zRot += 0.4F * ready;
+                body.getChild("rear_spire").zRot -= 0.4F * ready;
+                body.xRot = -0.22F * ready + 0.52F * strike;
+                rightArm.xRot = -2.94F * ready - 0.44F * strike;
+                leftArm.xRot = -0.51F * ready + 0.48F * strike;
+                root.yRot = -0.49F * ready + 0.41F * strike;
+                rightArm.y += 3.18F * strike;
+                rightArm.z -= 3.5F * strike;
+                head.y += 2.46F * strike;
+                head.z -= 1.71F * strike;
+                leftLeg.xRot = -0.48F * ready;
+            }
+            case WINTER_WALTZ -> {
+                root.yRot = 0.96F * ready - spin;
+                head.yRot -= 0.83F * ready;
+                flutter("cloak_", age, ready + strike * 2);
+                leftArm.xRot = -1.25F * ready - 1.46F * strike;
+                leftArm.yRot = -1.28F * ready + 1.31F * strike;
+                leftArm.getChild("glaive").zRot += 1.24F * ready + spin;
+                rightArm.zRot += 1.44F * strike;
+                rightArm.xRot = -0.95F * ready;
+                rightLeg.xRot = 0.86F * strike;
+                leftLeg.xRot = -0.42F * ready;
+            }
+            case ERUPTION -> {
+                float pump = Mth.sin(age * 1.24F) * ready;
+                head.getChild("main_flue").y -= ready + pump * 0.48F;
+                body.getChild("rear_flue").y -= ready - pump * 0.61F;
+                leftArm.getChild("piston").y += pump;
+                rightArm.getChild("piston").y -= pump;
+                body.xRot = -0.29F * ready + 0.47F * strike;
+                raiseArms(2.6F * ready + 0.34F * strike, ready * 0.87F);
+                leftArm.y += 2.94F * strike;
+                rightArm.y += 2.94F * strike;
+                head.y += 2.5F * strike;
+                leftArm.z -= strike * 2.7F;
+                rightArm.z -= strike * 2.7F;
+            }
+            case VOID_STAR, SINGULARITY -> {
+                boolean collapse = cast == BossAttack.SINGULARITY;
+                flutter("cape_", age, ready * 2 + strike);
+                ModelPart halo = body.getChild("eclipse");
+                halo.zRot = -age * 0.014F - spin - ready * Mth.PI;
+                halo.y -= 2.48F * ready;
+                root.y -= (collapse ? 4.2F : 2.7F) * ready + 0.45F * pulse;
+                head.xRot += (collapse ? 0.46F : -0.33F) * ready;
+                if (collapse) {
+                    raiseArms(1.43F * (ready + strike), 1.44F * ready - 0.62F * strike);
+                    body.xRot += 0.38F * strike;
+                } else {
+                    rightArm.xRot = -2.86F * ready - 1.45F * strike;
+                    leftArm.zRot -= 1.24F * ready;
+                    leftArm.xRot = -1.53F * strike;
+                    body.yRot = 0.37F * ready - 0.52F * strike;
+                }
+            }
+            default -> {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void maneuver(BossKind kind, float progress, float age) {

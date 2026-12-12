@@ -2,6 +2,7 @@ package com.jamesyusuke.pccrusher.boss;
 
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -11,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.BossEvent.BossBarColor;
 import net.minecraft.world.BossEvent.BossBarOverlay;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
@@ -31,8 +33,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 public final class ArenaBoss extends Monster {
+    private static final int IDLE = -1;
+    private static final int STRIKE = -2;
+    private static final int RELEASE_TICKS = 7;
     private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(ArenaBoss.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Boolean> CHARGING = SynchedEntityData.defineId(ArenaBoss.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> CAST = SynchedEntityData.defineId(ArenaBoss.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> MANEUVERING = SynchedEntityData.defineId(ArenaBoss.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> ARENA = SynchedEntityData.defineId(ArenaBoss.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<BlockPos> HOME = SynchedEntityData.defineId(ArenaBoss.class, EntityDataSerializers.BLOCK_POS);
@@ -43,12 +48,16 @@ public final class ArenaBoss extends Monster {
     private int nextAttack;
     private int windup;
     private int chargeStarted;
+    private int strikeStarted;
     private int movementStarted;
     private int movementCooldown = 12;
     private BossMovement.Route route;
     private BossAttack attack;
-    private Vec3 attackCenter;
+    private BossAttack followUp;
+    private BossAttack lastCast;
+    private List<Vec3> attackCenters;
     private Vec3 attackForward;
+    private boolean awakened;
     private boolean firstClear;
 
     public ArenaBoss(EntityType<? extends Monster> type, Level level) {
@@ -74,10 +83,21 @@ public final class ArenaBoss extends Monster {
         setHealth(getMaxHealth());
         xpReward = arena == BossArena.RUSH ? 0 : kind.experience;
         setPersistenceRequired();
-        bar.setName(arena == BossArena.RUSH
-                ? Component.translatable("pc_crusher.boss.rush_wave", kind.ordinal() + 1, BossKind.ORDER.size(), kind.displayName())
-                : kind.displayName());
+        updateBarName();
         bar.setColor(kind.barColor);
+    }
+
+    private void updateBarName() {
+        var name = arena() == BossArena.RUSH
+                ? Component.translatable("pc_crusher.boss.rush_wave", kind().ordinal() + 1, BossKind.ORDER.size(), kind().displayName())
+                : kind().displayName().copy();
+        if (awakened) {
+            name = Component.translatable("pc_crusher.boss.awakened", name);
+        }
+        if (attack != null) {
+            name.append("  •  ").append(attack.displayName());
+        }
+        bar.setName(name);
     }
 
     BossArena arena() {
@@ -111,7 +131,19 @@ public final class ArenaBoss extends Monster {
     }
 
     public boolean isCharging() {
-        return entityData.get(CHARGING);
+        return entityData.get(CAST) >= 0;
+    }
+
+    public BossAttack animatedAttack() {
+        return isCharging() || releasing() ? lastCast : null;
+    }
+
+    private boolean releasing() {
+        return entityData.get(CAST) == STRIKE && tickCount - strikeStarted < RELEASE_TICKS;
+    }
+
+    public float strikeProgress(float age) {
+        return releasing() ? Math.clamp((age - strikeStarted) / RELEASE_TICKS, 0.0F, 1.0F) : 0;
     }
 
     public float chargeProgress(float age) {
@@ -129,7 +161,7 @@ public final class ArenaBoss extends Monster {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
-        builder.define(KIND, 0).define(CHARGING, false).define(MANEUVERING, false);
+        builder.define(KIND, 0).define(CAST, IDLE).define(MANEUVERING, false);
         builder.define(ARENA, -1).define(HOME, BlockPos.ZERO);
     }
 
@@ -138,8 +170,11 @@ public final class ArenaBoss extends Monster {
         super.onSyncedDataUpdated(key);
         if (KIND.equals(key)) {
             refreshDimensions();
-        } else if (CHARGING.equals(key) && isCharging()) {
+        } else if (CAST.equals(key) && isCharging()) {
+            lastCast = BossAttack.byId(entityData.get(CAST));
             chargeStarted = tickCount;
+        } else if (CAST.equals(key) && entityData.get(CAST) == STRIKE) {
+            strikeStarted = tickCount;
         } else if (MANEUVERING.equals(key) && entityData.get(MANEUVERING)) {
             movementStarted = tickCount;
         }
@@ -194,12 +229,22 @@ public final class ArenaBoss extends Monster {
 
         ServerPlayer target = closestTarget(players);
         if (target == null) {
+            followUp = null;
             getNavigation().stop();
             stopAttack();
             stopMovement();
             return;
         }
 
+        if (!awakened && getHealth() <= getMaxHealth() * 0.5F) {
+            awakened = true;
+            nextAttack = 0;
+            bar.setColor(BossBarColor.RED);
+            updateBarName();
+            playSound(SoundEvents.BEACON_POWER_SELECT, 1.4F, 0.62F);
+            level.sendParticles(ParticleTypes.ENCHANTED_HIT, getX(), getY(0.5), getZ(),
+                    40, getBbWidth() * 0.65, getBbHeight() * 0.42, getBbWidth() * 0.65, 0.24);
+        }
         if (movementCooldown > 0) {
             movementCooldown--;
         }
@@ -210,14 +255,33 @@ public final class ArenaBoss extends Monster {
 
         getLookControl().setLookAt(target, 30, 30);
         double distance = distanceTo(target);
-        BossAttack next = kind().attack(nextAttack);
         if (cooldown > 0) {
             cooldown--;
+        }
+        if (releasing()) {
+            return;
+        }
+        if (followUp != null) {
+            if (cooldown > 0) {
+                return;
+            }
+            BossAttack next = followUp;
+            followUp = null;
+            // Re-aim between hits, never during a warning. Retreating can break the combo.
+            if (distance <= next.startDistance() + 1.5 && getSensing().hasLineOfSight(target)) {
+                if (kind().attack(nextAttack) == next) {
+                    nextAttack++;
+                }
+                startAttack(level, target, next);
+                return;
+            }
         }
         if (moveInCombat(level, target)) {
             return;
         }
+        BossAttack next = kind().attack(nextAttack);
         if (cooldown == 0 && distance <= next.startDistance() && getSensing().hasLineOfSight(target)) {
+            nextAttack++;
             startAttack(level, target, next);
         } else if (distance > 1.8 && tickCount % 8 == 0) {
             getNavigation().moveTo(target, 1.0);
@@ -268,63 +332,78 @@ public final class ArenaBoss extends Monster {
 
     private void startAttack(ServerLevel level, ServerPlayer target, BossAttack next) {
         attack = next;
-        nextAttack++;
-        windup = next.windup - (isEnraged() ? 6 : 0);
-        attackCenter = next == BossAttack.SUN ? target.position() : position();
+        int haste = kind().ordinal() >= BossKind.FORGE_WARDEN.ordinal() ? 6 : 3;
+        windup = next.windup - (awakened ? haste : 0);
         Vec3 direction = target.position().subtract(position()).multiply(1, 0, 1);
         attackForward = direction.lengthSqr() < 0.0001 ? Vec3.directionFromRotation(0, getYRot()) : direction.normalize();
+        attackCenters = next.centers(position(), attackForward, target.position());
         getNavigation().stop();
-        entityData.set(CHARGING, true);
-        attack.show(level, attackCenter, attackForward, windup);
+        entityData.set(CAST, next.ordinal());
+        updateBarName();
+        showAttack(level);
         playSound(SoundEvents.AMETHYST_BLOCK_RESONATE, 1.2F, 0.65F + kind().ordinal() * 0.06F);
+    }
+
+    private void showAttack(ServerLevel level) {
+        for (Vec3 center : attackCenters) {
+            attack.show(level, center, attackForward, windup);
+        }
     }
 
     private void tickAttack(ServerLevel level, List<ServerPlayer> players) {
         if (--windup > 0) {
             if (windup % AttackParticleOptions.REFRESH_TICKS == 0) {
-                attack.show(level, attackCenter, attackForward, windup);
+                showAttack(level);
             }
             return;
         }
 
         swing(InteractionHand.MAIN_HAND, true);
-        attack.show(level, attackCenter, attackForward, 0);
-        playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.5F, 0.7F);
+        showAttack(level);
+        playSound(attack.impactSound(), 1.25F, 0.87F);
         for (ServerPlayer player : players) {
-            if (canAttack(player) && attack.hits(attackCenter, attackForward, player.position())
-                    && getSensing().hasLineOfSight(player)) {
-                float damage = (float) getAttributeValue(Attributes.ATTACK_DAMAGE) * attack.damageMultiplier;
-                if (player.hurt(damageSources().mobAttack(this), damage)) {
-                    applyImpact(player);
+            if (!canAttack(player) || !getSensing().hasLineOfSight(player)) {
+                continue;
+            }
+            for (Vec3 center : attackCenters) {
+                if (attack.hits(center, attackForward, player.position())) {
+                    float damage = (float) getAttributeValue(Attributes.ATTACK_DAMAGE) * attack.damageMultiplier;
+                    if (player.hurt(damageSources().mobAttack(this), damage)) {
+                        applyImpact(player, center);
+                    }
+                    break;
                 }
             }
         }
-        cooldown = 34 - kind().ordinal() * 2 - (isEnraged() ? 7 : 0);
-        stopAttack();
+        followUp = awakened ? attack.followUp() : null;
+        cooldown = followUp != null ? RELEASE_TICKS + 1 : 30 - kind().ordinal() * 2 - (awakened ? 6 : 0);
+        attack = null;
+        entityData.set(CAST, STRIKE);
+        updateBarName();
     }
 
-    private void applyImpact(ServerPlayer player) {
-        if (attack == BossAttack.FROST) {
+    private void applyImpact(ServerPlayer player, Vec3 attackCenter) {
+        if (attack == BossAttack.FROST || attack == BossAttack.ICE_RIFT) {
             player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 65));
-        } else if (attack == BossAttack.FORGE) {
+        } else if (attack == BossAttack.FORGE || attack == BossAttack.ERUPTION) {
             player.igniteForSeconds(2);
         }
         double dx = attackCenter.x - player.getX();
         double dz = attackCenter.z - player.getZ();
-        player.knockback(0.25 + kind().ordinal() * 0.025, dx, dz);
-    }
-
-    private boolean isEnraged() {
-        return kind().ordinal() >= BossKind.FORGE_WARDEN.ordinal() && getHealth() < getMaxHealth() / 2;
+        player.knockback(attack == BossAttack.SHIELD_WAVE ? 0.85 : 0.25 + kind().ordinal() * 0.025, dx, dz);
     }
 
     private void stopAttack() {
-        attack = null;
-        entityData.set(CHARGING, false);
+        if (entityData.get(CAST) != IDLE) {
+            attack = null;
+            entityData.set(CAST, IDLE);
+            updateBarName();
+        }
     }
 
     private void returnHome() {
         BlockPos home = entityData.get(HOME);
+        followUp = null;
         getNavigation().stop();
         stopAttack();
         stopMovement();

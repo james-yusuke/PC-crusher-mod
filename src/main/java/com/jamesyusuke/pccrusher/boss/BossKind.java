@@ -10,20 +10,20 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
 public enum BossKind {
-    BULWARK("bulwark", 44, 4, 0.21, 0, 1.45F, 1.30F, 8, Items.IRON_INGOT, 4, BossBarColor.YELLOW,
-            BossMovement.SHIELD_RUSH, BossAttack.SWING),
-    STALKER("stalker", 70, 5, 0.27, 2, 1.67F, 1.25F, 13, Items.IRON_INGOT, 6, BossBarColor.PURPLE,
-            BossMovement.FEINT, BossAttack.CLEAVE, BossAttack.SWING),
-    SUNKEEPER("sunkeeper", 100, 7, 0.24, 3, 1.85F, 1.50F, 18, Items.GOLD_INGOT, 6, BossBarColor.YELLOW,
-            BossMovement.SUN_BLINK, BossAttack.SUN, BossAttack.SWING),
-    GLACIER("glacier", 132, 8, 0.23, 5, 2.12F, 1.90F, 24, Items.DIAMOND, 2, BossBarColor.BLUE,
-            BossMovement.LEAP, BossAttack.FROST, BossAttack.SWING),
-    WINTERBLADE("winterblade", 154, 9, 0.28, 5, 2.02F, 1.45F, 28, Items.DIAMOND, 2, BossBarColor.WHITE,
-            BossMovement.ICE_SLIDE, BossAttack.CROSS, BossAttack.CLEAVE, BossAttack.SWING),
-    FORGE_WARDEN("forge_warden", 210, 11, 0.26, 7, 2.34F, 2.05F, 40, Items.DIAMOND, 3, BossBarColor.RED,
-            BossMovement.JET_STEP, BossAttack.FORGE, BossAttack.CLEAVE, BossAttack.SWING),
-    ECLIPSE_KING("eclipse_king", 288, 13, 0.29, 9, 2.70F, 2.15F, 65, Items.NETHERITE_SCRAP, 2, BossBarColor.PURPLE,
-            BossMovement.SHADOW_WARP, BossAttack.ECLIPSE, BossAttack.CROSS, BossAttack.SUN);
+    BULWARK("bulwark", 50, 4, 0.21, 0, 1.45F, 1.30F, 8, Items.IRON_INGOT, 4, BossBarColor.YELLOW,
+            BossMovement.SHIELD_RUSH, BossAttack.SHIELD_WAVE, BossAttack.SWING),
+    STALKER("stalker", 82, 5, 0.27, 2, 1.67F, 1.25F, 13, Items.IRON_INGOT, 6, BossBarColor.PURPLE,
+            BossMovement.FEINT, BossAttack.TRIPLE_CUT, BossAttack.CLEAVE, BossAttack.SWING),
+    SUNKEEPER("sunkeeper", 118, 7, 0.24, 3, 1.85F, 1.50F, 18, Items.GOLD_INGOT, 6, BossBarColor.YELLOW,
+            BossMovement.SUN_BLINK, BossAttack.SUNBURST, BossAttack.SUN, BossAttack.SWING),
+    GLACIER("glacier", 156, 8, 0.23, 5, 2.12F, 1.90F, 24, Items.DIAMOND, 2, BossBarColor.BLUE,
+            BossMovement.LEAP, BossAttack.ICE_RIFT, BossAttack.FROST, BossAttack.SWING),
+    WINTERBLADE("winterblade", 184, 9, 0.28, 5, 2.02F, 1.45F, 28, Items.DIAMOND, 2, BossBarColor.WHITE,
+            BossMovement.ICE_SLIDE, BossAttack.WINTER_WALTZ, BossAttack.CROSS, BossAttack.CLEAVE, BossAttack.SWING),
+    FORGE_WARDEN("forge_warden", 252, 11, 0.26, 7, 2.34F, 2.05F, 40, Items.DIAMOND, 3, BossBarColor.RED,
+            BossMovement.JET_STEP, BossAttack.ERUPTION, BossAttack.FORGE, BossAttack.CLEAVE, BossAttack.SWING),
+    ECLIPSE_KING("eclipse_king", 346, 13, 0.29, 9, 2.70F, 2.15F, 65, Items.NETHERITE_SCRAP, 2, BossBarColor.PURPLE,
+            BossMovement.SHADOW_WARP, BossAttack.VOID_STAR, BossAttack.ECLIPSE, BossAttack.CROSS, BossAttack.SUN);
 
     static final List<BossKind> ORDER = List.of(values());
 
