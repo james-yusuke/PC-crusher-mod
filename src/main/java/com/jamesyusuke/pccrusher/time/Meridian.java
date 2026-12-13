@@ -1,12 +1,15 @@
 package com.jamesyusuke.pccrusher.time;
 
+import static com.jamesyusuke.pccrusher.time.MeridianEffect.Shape.*;
+import static com.jamesyusuke.pccrusher.time.MeridianEffect.show;
+
+import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -27,33 +30,45 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 
 /** The keeper of the zero meridian. The dial is a cast timer, never a depletable health pool. */
 final class Meridian extends Mob {
     enum Spell {
-        SHIFT("shift"), RUPTURE("rupture"), REVERSE("reverse"), WAVE("wave");
+        SHIFT("shift", 18, 14, 3), RUPTURE("rupture", 16, 14, 3), CROSS("cross", 14, 12, 3),
+        // From the first rupture: 38 remaining ticks + 48 ticks of Cross + 14 ticks = 5 seconds.
+        REVERSE("reverse", 14, 14, 1), WAVE("wave", 16, 13, 3);
 
         final String key;
+        final int interval;
+        final int warning;
+        final int count;
+        final int duration;
 
-        Spell(String key) {
+        Spell(String key, int interval, int warning, int count) {
             this.key = key;
+            this.interval = interval;
+            this.warning = warning;
+            this.count = count;
+            this.duration = interval * count + 6;
+        }
+
+        int index(int time) {
+            return Math.clamp((time - 1) / interval, 0, count - 1);
         }
     }
 
-    static final int CAST = 60;
-    private static final int PERIOD = 100;
+    static final float BEAM_LENGTH = 47, BEAM_RADIUS = 1.7F, BLAST_RADIUS = 4.25F;
+    static final float HAND_LENGTH = 29, HAND_WIDTH = 1.65F, HAND_HEIGHT = 4;
+    static final int WAVE_TICKS = 30;
     private static final Spell[] ORDER = Spell.values();
     private static final EntityDataAccessor<Integer> SPELL = SynchedEntityData.defineId(Meridian.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Long> START = SynchedEntityData.defineId(Meridian.class, EntityDataSerializers.LONG);
-    private static final DustParticleOptions GOLD = new DustParticleOptions(new Vector3f(1, .58F, .07F), 1.35F);
-    private static final DustParticleOptions RED = new DustParticleOptions(new Vector3f(1, .016F, .04F), 1.7F);
-    private static final DustParticleOptions BLUE = new DustParticleOptions(new Vector3f(.06F, .85F, 1), 1.4F);
     private static final Vec3 CENTER = new Vec3(.5, 65, .5);
     private final ServerBossEvent bar = new ServerBossEvent(Component.empty(), BossEvent.BossBarColor.YELLOW,
             BossEvent.BossBarOverlay.NOTCHED_10);
     private record Moment(Vec3 location, Vec3 velocity, float yaw, float pitch) {}
     private final Map<UUID, Moment> past = new HashMap<>();
+    private final ArrayDeque<Long> waves = new ArrayDeque<>();
     private Vec3 aim = CENTER;
     private Vec3 previous = CENTER;
     private int step = -1;
@@ -85,7 +100,7 @@ final class Meridian extends Mob {
     }
 
     float animationTime(float partial) {
-        return Math.clamp(level().getGameTime() - entityData.get(START) + partial, 0, PERIOD);
+        return Math.clamp(level().getGameTime() - entityData.get(START) + partial, 0, spell().duration);
     }
 
     @Override
@@ -128,36 +143,39 @@ final class Meridian extends Mob {
             if (step != -1) {
                 BrokenTiles.get(server).rewind(server);
                 past.clear();
+                waves.clear();
                 step = -1;
             }
             return;
         }
         ServerPlayer focus = viewers.stream().min(Comparator.comparing(ServerPlayer::isCreative)
                 .thenComparingDouble(p -> distanceToSqr(p))).orElseThrow();
-        if (step < 0 || age >= PERIOD) {
+        if (step < 0 || age >= spell().duration) {
             if (step < 0) BrokenTiles.get(server).rewind(server);
+            age = step < 0 ? -20 : 0; // One second to orient on entering the court.
             step = (step + 1) % ORDER.length;
-            age = 0;
             entityData.set(SPELL, step);
-            entityData.set(START, server.getGameTime());
+            entityData.set(START, server.getGameTime() - age);
             bar.setName(Component.translatable("pc_crusher.meridian.cast", getName(),
                     Component.translatable("pc_crusher.meridian." + spell().key)));
             bar.setColor(switch (spell()) {
                 case SHIFT -> BossEvent.BossBarColor.YELLOW;
                 case RUPTURE -> BossEvent.BossBarColor.RED;
+                case CROSS -> BossEvent.BossBarColor.PURPLE;
                 case REVERSE -> BossEvent.BossBarColor.BLUE;
-                case WAVE -> BossEvent.BossBarColor.PURPLE;
+                case WAVE -> BossEvent.BossBarColor.PINK;
             });
             sound(server, position(), SoundEvents.BEACON_POWER_SELECT, .58F + step * .18F);
         }
-        bar.setProgress(Math.min(1, (age + 1F) / CAST));
-        switch (spell()) {
-            case SHIFT -> shift(server, viewers, focus);
-            case RUPTURE -> rupture(server, viewers, focus);
-            case REVERSE -> reverse(server, viewers);
-            case WAVE -> wave(server, viewers);
-        }
-        Vec3 look = (spell() == Spell.SHIFT && age >= 30 ? aim : focus.position()).subtract(position());
+        Spell spell = spell();
+        int index = spell.index(age);
+        int beat = age - index * spell.interval;
+        int lock = spell.interval - spell.warning;
+        bar.setProgress(Math.clamp((beat - lock) / (float) spell.warning, 0, 1));
+        if (beat == lock) prepare(server, focus, index);
+        if (beat == spell.interval) release(server, viewers, index);
+        advanceWaves(server.getGameTime(), viewers);
+        Vec3 look = spell == Spell.SHIFT && beat >= lock ? aim : focus.position().subtract(position());
         float yaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z));
         setYRot(yaw);
         setYHeadRot(yaw);
@@ -175,60 +193,106 @@ final class Meridian extends Mob {
         viewers.forEach(bar::addPlayer);
     }
 
-    private void shift(ServerLevel level, List<ServerPlayer> players, ServerPlayer focus) {
-        if (age == 18) {
-            double angle = (++turn * 2.4);
-            Vec3 side = CENTER.add(11 * Math.cos(angle), .5, 11 * Math.sin(angle));
-            warp(level, side);
-        }
-        if (age <= 30) aim = focus.position();
-        Vec3 start = position().add(0, 1.6, 0);
-        Vec3 end = start.add(aim.add(0, .9, 0).subtract(start).normalize().scale(47));
-        if (age >= 30 && age < CAST && age % 3 == 0) line(level, start, end, GOLD, 45);
-        if (age == CAST) {
-            sound(level, start, SoundEvents.WARDEN_SONIC_BOOM, 1.45F);
-            Vec3 forward = end.subtract(start).normalize();
-            for (int i = 0; i < 47; i++) {
-                Vec3 p = start.add(forward.scale(i));
-                level.sendParticles(ParticleTypes.SONIC_BOOM, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+    private void prepare(ServerLevel level, ServerPlayer focus, int index) {
+        int ticks = spell().warning;
+        switch (spell()) {
+            case SHIFT -> {
+                double angle = ++turn * 2.4;
+                warp(level, CENTER.add(11 * Math.cos(angle), .5, 11 * Math.sin(angle)));
+                Vec3 point = focus.position().add(0, .9, 0);
+                aim = point.subtract(emitter()).normalize();
+                if (aim.lengthSqr() < .5) aim = new Vec3(0, 0, 1);
+                show(level, RAY, emitter(), aim, ticks);
             }
-            for (ServerPlayer p : players) {
-                Vec3 point = p.position().add(0, .9, 0);
-                double d = point.subtract(start).dot(forward);
-                if (d >= 0 && d < 47 && point.distanceTo(start.add(forward.scale(d))) < 2.2) hit(p, 12);
+            case RUPTURE -> {
+                Vec3 offset = focus.position().subtract(CENTER).multiply(1, 0, 1);
+                aim = CENTER.add(offset.length() > 18 ? offset.normalize().scale(18) : offset);
+                show(level, COLLAPSE, aim, Vec3.ZERO, ticks);
+            }
+            case CROSS -> {
+                // The twin hands track once per strike, then remain locked until impact.
+                Vec3 offset = focus.position().subtract(CENTER).multiply(1, 0, 1);
+                double tilt = Math.min(.14, Math.atan2(HAND_WIDTH * .6, offset.length()));
+                double angle = Math.atan2(offset.z, offset.x) + (index - 1) * tilt;
+                aim = new Vec3(Math.cos(angle), 0, Math.sin(angle));
+                show(level, CROSS, CENTER, aim, ticks);
+            }
+            case REVERSE -> {
+                show(level, DIAL, CENTER, Vec3.ZERO, ticks);
+                for (Moment moment : past.values()) show(level, ECHO, moment.location, Vec3.ZERO, ticks);
+            }
+            case WAVE -> {
+                if (index == 0) warp(level, CENTER.add(0, .45, 0));
+                show(level, WAVE, CENTER, Vec3.ZERO, ticks);
+            }
+        }
+        sound(level, position(), SoundEvents.AMETHYST_BLOCK_CHIME, 1.05F + index * .24F);
+    }
+
+    private void release(ServerLevel level, List<ServerPlayer> players, int index) {
+        switch (spell()) {
+            case SHIFT -> {
+                Vec3 start = emitter();
+                show(level, RAY, start, aim, 0);
+                sound(level, start, SoundEvents.WARDEN_SONIC_BOOM, 1.2F + .23F * index);
+                for (ServerPlayer player : players) {
+                    Vec3 offset = player.position().add(0, .9, 0).subtract(start);
+                    double d = offset.dot(aim);
+                    if (d >= 0 && d < BEAM_LENGTH && offset.subtract(aim.scale(d)).length() <= BEAM_RADIUS) hit(player, 7);
+                }
+            }
+            case RUPTURE -> {
+                if (index == 0) {
+                    previous = position();
+                    past.clear();
+                    for (ServerPlayer p : players) {
+                        if (!p.isCreative()) past.put(p.getUUID(), new Moment(p.position(), p.getDeltaMovement(), p.getYRot(), p.getXRot()));
+                    }
+                }
+                for (ServerPlayer p : players) {
+                    if (horizontal(p.position(), aim) <= BLAST_RADIUS && p.getY() < 74) hit(p, 8);
+                }
+                BrokenTiles.get(level).shatter(level, aim);
+                show(level, COLLAPSE, aim, Vec3.ZERO, 0);
+                sound(level, aim, SoundEvents.GENERIC_EXPLODE.value(), .72F + index * .15F);
+                if (index == spell().count - 1) warp(level, CENTER.add(0, 3, 0));
+            }
+            case CROSS -> {
+                show(level, CROSS, CENTER, aim, 0);
+                sound(level, CENTER, SoundEvents.TRIDENT_THUNDER.value(), 1.65F + index * .12F);
+                for (ServerPlayer p : players) {
+                    Vec3 v = p.position().subtract(CENTER);
+                    double a = Math.abs(v.dot(aim));
+                    double b = Math.abs(v.x * aim.z - v.z * aim.x);
+                    if (Math.min(a, b) <= HAND_WIDTH && Math.max(a, b) <= HAND_LENGTH && v.y < HAND_HEIGHT) hit(p, 6);
+                }
+            }
+            case REVERSE -> reverse(level, players);
+            case WAVE -> {
+                show(level, WAVE, CENTER, Vec3.ZERO, 0);
+                sound(level, CENTER, SoundEvents.BELL_BLOCK, .72F + index * .22F);
+                waves.addLast(level.getGameTime());
             }
         }
     }
 
-    private void rupture(ServerLevel level, List<ServerPlayer> players, ServerPlayer focus) {
-        if (age <= 25) {
-            Vec3 point = focus.position().subtract(CENTER).multiply(1, 0, 1);
-            aim = CENTER.add(point.length() > 18 ? point.normalize().scale(18) : point);
+    private Vec3 emitter() {
+        return position().add(0, 2.2, 0);
+    }
+
+    // Earlier rings continue through the next casts, including the transition back to Shift.
+    private void advanceWaves(long now, List<ServerPlayer> players) {
+        while (!waves.isEmpty() && now - waves.getFirst() >= WAVE_TICKS) waves.removeFirst();
+        for (long launch : waves) {
+            double radius = now - launch;
+            for (ServerPlayer p : players) {
+                if (Math.abs(horizontal(p.position(), CENTER) - radius) < .95 && p.getY() < 65.92) hit(p, 6);
+            }
         }
-        if (age >= 25 && age < CAST && age % 2 == 0) {
-            ring(level, aim.add(0, .15, 0), 4.2, RED);
-            ring(level, aim.add(0, (CAST - age) * .45, 0), (CAST - age) * .09, GOLD);
-        }
-        if (age != CAST) return;
-        previous = position();
-        past.clear();
-        for (ServerPlayer p : players) {
-            if (!p.isCreative()) past.put(p.getUUID(), new Moment(p.position(), p.getDeltaMovement(), p.getYRot(), p.getXRot()));
-            if (horizontal(p.position(), aim) <= 4.6 && p.getY() < 74) hit(p, 14);
-        }
-        BrokenTiles.get(level).shatter(level, aim);
-        line(level, aim, aim.add(0, 26, 0), RED, 110);
-        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, aim.x, aim.y, aim.z, 1, 0, 0, 0, 0);
-        sound(level, aim, SoundEvents.GENERIC_EXPLODE.value(), .63F);
-        warp(level, CENTER.add(0, 3, 0));
     }
 
     private void reverse(ServerLevel level, List<ServerPlayer> players) {
-        if (age < CAST && age % 3 == 0) {
-            ring(level, CENTER.add(0, .2, 0), (CAST - age) * .4, BLUE);
-            for (Moment m : past.values()) ring(level, m.location.add(0, .25, 0), 1, BLUE);
-        }
-        if (age != CAST) return;
+        show(level, DIAL, CENTER, Vec3.ZERO, 0);
         // Move occupants out of the recess before closing it. Never rewind inventories or the server clock.
         for (ServerPlayer p : players) {
             if (p.getY() >= 64 && p.getY() < 65 && horizontal(p.position(), CENTER) < 23) {
@@ -244,26 +308,13 @@ final class Meridian extends Mob {
             Vec3 goal = m.location;
             if (goal.y < 65 || horizontal(goal, CENTER) > 26 ||
                     !level.noCollision(p, p.getBoundingBox().move(goal.subtract(p.position())))) continue;
-            line(level, p.position(), goal, BLUE, 36);
+            show(level, ECHO, p.position(), goal.subtract(p.position()), 0);
             p.teleportTo(level, goal.x, goal.y, goal.z, m.yaw, m.pitch);
             p.setDeltaMovement(m.velocity);
             p.hurtMarked = true;
             p.resetFallDistance();
         }
         past.clear();
-    }
-
-    private void wave(ServerLevel level, List<ServerPlayer> players) {
-        if (age == 16) warp(level, CENTER.add(0, .45, 0));
-        if (age < CAST && age % 3 == 0) ring(level, CENTER.add(0, 1, 0), 2 + Math.sin(age * .17), GOLD);
-        if (age == CAST) sound(level, CENTER, SoundEvents.WARDEN_ROAR, 1.6F);
-        if (age < CAST || age >= CAST + 30) return;
-        double radius = age - CAST;
-        ring(level, CENTER.add(0, .43, 0), radius, RED);
-        ring(level, CENTER.add(0, .67, 0), radius, GOLD);
-        for (ServerPlayer p : players) {
-            if (Math.abs(horizontal(p.position(), CENTER) - radius) < .95 && p.getY() < 65.92) hit(p, 9);
-        }
     }
 
     private void hit(ServerPlayer player, float damage) {
@@ -275,7 +326,7 @@ final class Meridian extends Mob {
 
     private void warp(ServerLevel level, Vec3 destination) {
         Vec3 start = position();
-        line(level, start.add(0, 2, 0), destination.add(0, 2, 0), GOLD, 45);
+        show(level, PORTAL, start, destination.subtract(start), 0);
         for (Vec3 v : List.of(start, destination)) {
             level.sendParticles(ParticleTypes.REVERSE_PORTAL, v.x, v.y + 2, v.z, 70, .7, 1.4, .7, .05);
         }
@@ -291,19 +342,4 @@ final class Meridian extends Mob {
         level.playSound(null, BlockPos.containing(at), sound, SoundSource.HOSTILE, 1.3F, pitch);
     }
 
-    private static void ring(ServerLevel level, Vec3 center, double radius, DustParticleOptions color) {
-        int count = Math.clamp((int) (radius * 6), 12, 80);
-        for (int i = 0; i < count; i++) {
-            double a = i * Math.PI * 2 / count;
-            level.sendParticles(color, center.x + radius * Math.cos(a), center.y, center.z + radius * Math.sin(a),
-                    1, .04, .05, .04, 0);
-        }
-    }
-
-    private static void line(ServerLevel level, Vec3 a, Vec3 b, DustParticleOptions color, int count) {
-        for (int i = 0; i <= count; i++) {
-            Vec3 pos = a.lerp(b, (double) i / count);
-            level.sendParticles(color, pos.x, pos.y, pos.z, 1, .06, .06, .06, 0);
-        }
-    }
 }

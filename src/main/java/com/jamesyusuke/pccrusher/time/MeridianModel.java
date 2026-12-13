@@ -107,26 +107,38 @@ final class MeridianModel extends HierarchicalModel<Meridian> {
     public void setupAnim(Meridian boss, float swing, float amount, float time, float yaw, float pitch) {
         for (var part : parts) part.resetPose();
         float age = boss.animationTime(time - boss.tickCount);
-        float charge = Mth.clamp(age / Meridian.CAST, 0, 1) * Mth.clamp((72 - age) / 12, 0, 1);
-        float strike = Mth.sin(Mth.clamp((age - 55) / 16, 0, 1) * Mth.PI);
+        var spell = boss.spell();
+        // Let the arms follow through on one strike before winding up the next.
+        int index = spell.index(Mth.ceil(age) - 6);
+        float beat = age - index * spell.interval;
+        float until = spell.interval - beat;
+        float windup = beat - (index == 0 ? 0 : 6);
+        float charge = Mth.clamp(windup / (windup + until), 0, 1) * Mth.clamp((until + 6) / 6, 0, 1);
+        float strike = Mth.sin(Mth.clamp((3 - until) / 9, 0, 1) * Mth.PI);
         float rotation = time * .024F + charge * charge * 4;
-        if (boss.spell() == Meridian.Spell.REVERSE) rotation = -rotation * 2;
+        if (spell == Meridian.Spell.REVERSE) rotation = -rotation * 2;
         root.y = Mth.sin(time * .077F) * 1.1F - 2.2F * charge + strike;
         root.getChild("outer").zRot = rotation;
         root.getChild("inner").zRot = -rotation * 1.7F;
         var body = root.getChild("body");
         body.getChild("head").xRot = -.2F * charge + .4F * strike;
         body.xRot = strike * .31F;
-        if (boss.spell() == Meridian.Spell.SHIFT) {
-            body.yRot = Mth.TWO_PI * (float) Mth.smoothstep(Mth.clamp((age - 8) / 20, 0, 1));
+        if (spell == Meridian.Spell.SHIFT) {
+            body.yRot = Mth.TWO_PI * (float) Mth.smoothstep(Mth.clamp(windup / 9, 0, 1));
         }
+        if (spell == Meridian.Spell.CROSS) body.zRot = (index == 1 ? -1 : 1) * .38F * strike;
         for (int s : new int[]{-1, 1}) {
             var arm = body.getChild("arm" + s);
             arm.zRot = s * (.2F + .08F * Mth.sin(time * .1F));
             arm.xRot = -.24F;
-            switch (boss.spell()) {
-                case SHIFT -> arm.xRot -= s < 0 ? 1.39F * charge + .45F * strike : .25F;
+            switch (spell) {
+                case SHIFT -> arm.xRot -= s == (index == 1 ? 1 : -1) ? 1.39F * charge + .45F * strike : .25F;
                 case RUPTURE -> arm.xRot -= 2.7F * charge - 1.8F * strike;
+                case CROSS -> {
+                    arm.xRot -= 1.15F * charge;
+                    arm.zRot += s * (1.26F * charge - 1.88F * strike);
+                    arm.yRot += s * .64F * strike;
+                }
                 case REVERSE -> arm.zRot += s * 1.6F * charge;
                 case WAVE -> {
                     arm.xRot -= 1.4F * charge;

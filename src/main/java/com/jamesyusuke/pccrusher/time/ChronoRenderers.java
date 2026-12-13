@@ -18,6 +18,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 
 @EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 final class ChronoRenderers {
@@ -34,6 +35,11 @@ final class ChronoRenderers {
     @SubscribeEvent
     static void layers(EntityRenderersEvent.RegisterLayerDefinitions e) {
         e.registerLayerDefinition(LAYER, MeridianModel::layer);
+    }
+
+    @SubscribeEvent
+    static void particles(RegisterParticleProvidersEvent event) {
+        event.registerSpecial(MeridianEffect.TYPE.get(), MeridianParticle::new);
     }
 
     @SubscribeEvent

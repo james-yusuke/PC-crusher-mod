@@ -40,6 +40,7 @@ final class Chronology {
 
     static void register(IEventBus bus) {
         TYPES.register(bus);
+        MeridianEffect.PARTICLES.register(bus);
         bus.addListener((EntityAttributeCreationEvent e) -> {
             e.put(CLERK.get(), TimeClerk.attributes().build());
             e.put(REGENT.get(), Meridian.attributes().build());
