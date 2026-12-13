@@ -17,10 +17,15 @@ final class TimeCityFeature extends Feature<NoneFeatureConfiguration> {
     @Override
     public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
         var level = context.level();
-        Era era = Era.city(level.getLevel().dimension());
+        Era era = Era.at(level.getLevel().dimension());
         if (era == null) return false;
 
         ChunkPos source = new ChunkPos(context.origin());
+        if (era == Era.BUREAU || era == Era.ZERO_HOUR) {
+            if (Math.abs(source.x) > 5 || Math.abs(source.z) > 5) return false;
+            harbours.computeIfAbsent(era, ChronoHall::plan).place(level, source, source);
+            return true;
+        }
         ChunkPos chunk = new ChunkPos(source.x - (CitySite.offset(level.getLevel()) >> 4), source.z);
         Countryside.generate(level, era, chunk, source);
         if (chunk.x >= -7 && chunk.x <= 6 && chunk.z >= -7 && chunk.z <= 6) {

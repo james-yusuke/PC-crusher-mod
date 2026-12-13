@@ -15,6 +15,8 @@ enum Era {
     PAST("past", Blocks.YELLOW_TERRACOTTA, Blocks.OCHRE_FROGLIGHT),
     FUTURE("future", Blocks.MAGENTA_CONCRETE, Blocks.PEARLESCENT_FROGLIGHT),
     CONFLUENCE("confluence", Blocks.CYAN_CONCRETE, Blocks.SEA_LANTERN),
+    BUREAU("bureau", Blocks.WAXED_CUT_COPPER, Blocks.OCHRE_FROGLIGHT),
+    ZERO_HOUR("zero_hour", Blocks.RED_CONCRETE, Blocks.PEARLESCENT_FROGLIGHT),
     HOME("home", Blocks.WAXED_OXIDIZED_COPPER, Blocks.VERDANT_FROGLIGHT);
 
     static final int FLOOR = 64;
@@ -46,13 +48,19 @@ enum Era {
         return key == CONFLUENCE.key ? CONFLUENCE : null;
     }
 
+    static Era at(ResourceKey<Level> key) {
+        if (key == BUREAU.key) return BUREAU;
+        if (key == ZERO_HOUR.key) return ZERO_HOUR;
+        return city(key);
+    }
+
     // The arches and the trigger volumes share the same coordinates.
     List<Gate> gates() {
         return switch (this) {
             case PAST -> PAST_GATES;
             case FUTURE -> FUTURE_GATES;
             case CONFLUENCE -> CONFLUENCE_GATES;
-            case HOME -> List.of();
+            case HOME, BUREAU, ZERO_HOUR -> List.of();
         };
     }
 

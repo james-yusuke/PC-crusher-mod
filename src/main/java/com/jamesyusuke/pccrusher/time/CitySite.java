@@ -23,6 +23,7 @@ final class CitySite extends SavedData {
         if (tag.contains("center_x")) {
             site.offset = tag.getInt("center_x");
             site.previous = tag.contains("previous_x") ? tag.getInt("previous_x") : 0;
+            site.hasPortal = tag.getBoolean("red_gate");
             site.preStarport = !tag.getBoolean("starport");
         } else {
             // V1 and V2 already have saved ocean chunks. Reserve a new landfall beyond them.
@@ -35,6 +36,15 @@ final class CitySite extends SavedData {
     private int oldCenter = -1;
     private int previous;
     private boolean preStarport;
+    private boolean hasPortal;
+
+    static void prepareGate(ServerLevel level, int center) {
+        CitySite site = SITES.get(level);
+        if (site == null || site.hasPortal || center != offset(level)) return;
+        Chronology.buildGate(level, Era.PLAZA.offset(center, 0, -10));
+        site.hasPortal = true;
+        site.setDirty();
+    }
 
     static void load(LevelEvent.Load event) {
         if (event.getLevel() instanceof ServerLevel level && Era.city(level.dimension()) != null) {
@@ -54,6 +64,7 @@ final class CitySite extends SavedData {
         while (occupied(regions, x / 512 - 1) || occupied(regions, x / 512)) x += EAST;
         offset = x;
         this.previous = previous;
+        hasPortal = false;
         preStarport = false;
         oldCenter = -1;
         setDirty();
@@ -103,6 +114,7 @@ final class CitySite extends SavedData {
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putInt("center_x", offset);
         tag.putInt("previous_x", previous);
+        tag.putBoolean("red_gate", hasPortal);
         tag.putBoolean("starport", true);
         return tag;
     }

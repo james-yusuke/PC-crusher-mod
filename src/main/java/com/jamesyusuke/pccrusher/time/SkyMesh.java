@@ -34,6 +34,14 @@ final class SkyMesh {
                 sky.moon(146, 21, 4.5F, 0x80e6fc, 0x382078);
                 sky.moon(130, 31, 1.4F, 0xffb7ea, 0x44256c);
             }
+            case BUREAU, ZERO_HOUR -> {
+                sky.face(0, 44);
+                sky.sun(true);
+                for (int i = 0; i < 12; i++) {
+                    sky.moon(i * 30, 15 + 5 * Math.sin(i), 1.7F, 0xffd297, 0x4b183d);
+                    sky.ring(2.1, 2.18, 0xffffc981, 1, 0, TAU);
+                }
+            }
             case CONFLUENCE -> {
                 sky.face(26, 33);
                 sky.sun(true);
@@ -48,6 +56,11 @@ final class SkyMesh {
 
     static VertexBuffer atmosphere(Era era) {
         SkyMesh sky = new SkyMesh();
+        if (era == Era.BUREAU || era == Era.ZERO_HOUR) {
+            sky.curtain(0, 0xff4719, 0xffb643);
+            sky.curtain(1.7, 0xffc856, 0x980f4a);
+            return sky.upload();
+        }
         if (era != Era.PAST) {
             sky.curtain(0, 0x50f9ec, 0x31a4ff);
             sky.curtain(1.9, 0xff86ec, 0x775bff);

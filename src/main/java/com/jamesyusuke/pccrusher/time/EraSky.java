@@ -19,13 +19,15 @@ import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-/** Sky effects are installed only for the three time dimensions and only on the client. */
+/** Sky effects are installed only for the time dimensions and only on the client. */
 @EventBusSubscriber(modid = ExampleMod.MODID, value = Dist.CLIENT)
 final class EraSky extends DimensionSpecialEffects {
     private static final EraSky[] SKIES = {
             new EraSky(Era.PAST, 0xffc68b, 0xf59683, 0x86639f, 0x443a77),
             new EraSky(Era.FUTURE, 0x682c91, 0x2c1661, 0x101442, 0x04081f),
-            new EraSky(Era.CONFLUENCE, 0xff96b4, 0xb278cb, 0x413e93, 0x151b51)
+            new EraSky(Era.CONFLUENCE, 0xff96b4, 0xb278cb, 0x413e93, 0x151b51),
+            new EraSky(Era.BUREAU, 0xe29856, 0xbf603b, 0x532646, 0x160e29),
+            new EraSky(Era.ZERO_HOUR, 0x8c2036, 0x451440, 0x160e2c, 0x040313)
     };
     private final Era era;
     private final int[] gradient;

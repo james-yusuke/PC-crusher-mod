@@ -1,0 +1,18 @@
+{
+  "type": "pc_crusher:zero_hour",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "pc_crusher:zero_hour",
+      "features": true,
+      "lakes": false,
+      "structure_overrides": [],
+      "layers": [
+        {
+          "height": 1,
+          "block": "minecraft:bedrock"
+        }
+      ]
+    }
+  }
+}

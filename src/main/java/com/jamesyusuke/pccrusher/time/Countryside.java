@@ -61,10 +61,12 @@ final class Countryside {
         int x0 = local.getMinBlockX(), z0 = local.getMinBlockZ();
         boolean central = local.x >= -8 && local.x < 8 && local.z >= -8 && local.z < 8;
         int district = hash(local.x >> 3, local.z >> 3, 10) % 100;
-        boolean built = !central && district < switch (era) {
-            case FUTURE -> 81;
-            case CONFLUENCE -> 60;
-            default -> 46;
+        // Keep wild districts between the city blocks, including a wilderness northeast of the port.
+        boolean wild = (local.x >> 3) == 1 && (local.z >> 3) == -2;
+        boolean built = !central && !wild && district < switch (era) {
+            case FUTURE -> 61;
+            case CONFLUENCE -> 48;
+            default -> 38;
         };
         boolean electric = era == Era.FUTURE || era == Era.CONFLUENCE && district % 3 == 0;
         int lot = hash(local.x >> 1, local.z >> 1, 11);
@@ -91,6 +93,7 @@ final class Countryside {
                     if (!path && !electric && n % 12 == 0) put(FLOOR + 1, SHORT_GRASS);
                 } else {
                     hillside(x, z, n, height(x, z));
+                    if (era == Era.CONFLUENCE) suspendedCliffs(x, z, n, road);
                 }
             }
         }
@@ -107,8 +110,12 @@ final class Countryside {
             int n = hash(local.x, local.z, 18);
             int style = n % 16;
             int x = x0 + 6 + style % 4, z = z0 + 6 + style / 4;
+            if (era == Era.CONFLUENCE && !central && islandMask(x, z) > .23) {
+                Lot grove = new Lot(Kind.CHERRY, style);
+                PLANS.computeIfAbsent(grove, Lot::build).place(level, ChunkPos.ZERO, target, islandHeight(x, z, islandMask(x, z)));
+            }
             int y = height(x, z);
-            if (y > SEA_LEVEL + 1 && y < FLOOR + 21 && n % 100 < (era == Era.FUTURE ? 33 : 76)) {
+            if (y > SEA_LEVEL + 1 && y < FLOOR + (era == Era.FUTURE ? 8 : 21) && n % 100 < (era == Era.FUTURE ? 33 : 76)) {
                 Lot tree = new Lot(era == Era.PAST ? Kind.WOODS : Kind.CHERRY, style);
                 PLANS.computeIfAbsent(tree, Lot::build).place(level, ChunkPos.ZERO, target, y);
             }
@@ -189,31 +196,82 @@ final class Countryside {
     }
 
     private void hillside(int x, int z, int n, int top) {
-        column(BASE, top - 3, STONE);
-        column(Math.max(BASE, top - 2), top - 1, DIRT);
         if (top <= SEA_LEVEL) {
-            put(top, n % 3 == 0 ? CLAY : GRAVEL);
+            // Cut into the flat generator's stone bed so streams have real depth.
+            column(BASE, top - 1, STONE);
+            put(top, era == Era.FUTURE ? PRISMARINE : n % 3 == 0 ? CLAY : GRAVEL);
             column(top + 1, SEA_LEVEL, WATER);
-        } else if (top == SEA_LEVEL + 1) {
-            put(top, era == Era.FUTURE ? CALCITE : SAND);
-        } else if (top >= FLOOR + 21) {
-            put(top, top >= FLOOR + 25 ? SNOW_BLOCK : ANDESITE);
-        } else {
-            put(top, GRASS_BLOCK);
+            return;
+        }
+        if (era == Era.FUTURE && top >= FLOOR + 8) {
+            column(BASE, top - 5, BASALT);
+            column(top - 4, top - 1, POLISHED_BASALT);
+            put(top - 2, top % 8 == 0 ? SEA_LANTERN : AMETHYST_BLOCK);
+            put(top, n % 4 == 0 ? AMETHYST_BLOCK : TINTED_GLASS);
+            if (n % 95 == 0) {
+                column(top + 1, top + 2 + n % 7, CYAN_STAINED_GLASS);
+                put(top + 3 + n % 7, PEARLESCENT_FROGLIGHT);
+            }
+            return;
+        }
+        column(BASE, top - 3, STONE);
+        if (top >= FLOOR + 21) {
+            column(top - 2, top - 1, n % 4 == 0 ? TUFF : STONE);
+            put(top, top + n % 5 >= FLOOR + 33 ? SNOW_BLOCK : n % 3 == 0 ? ANDESITE : STONE);
+            return;
+        }
+        column(Math.max(BASE, top - 2), top - 1, DIRT);
+        if (top == SEA_LEVEL + 1) put(top, era == Era.FUTURE ? CALCITE : SAND);
+        else {
+            put(top, era == Era.PAST && n % 6 == 0 ? MOSS_BLOCK : GRASS_BLOCK);
             if (n % 7 == 0) put(top + 1, SHORT_GRASS);
             else if (n % 37 == 0) put(top + 1, (x + z) % 2 == 0 ? CORNFLOWER : OXEYE_DAISY);
         }
     }
 
-    // Smoothly terrace hills down to the streets on either side of every district.
+    // Each plateau is clipped to its own wild district, so no floating rock cuts through a building.
+    private void suspendedCliffs(int x, int z, int n, int road) {
+        if (road < 10 || Math.max(Math.abs(x), Math.abs(z)) < 128) return;
+        double island = islandMask(x, z);
+        if (island <= 0) return;
+        int top = islandHeight(x, z, island);
+        int base = top - 2 - (int) (island * 17) - n % 3;
+        column(base, top - 2, TUFF);
+        put(top - 1, DIRT);
+        put(top, MOSS_BLOCK);
+        if (n % 9 == 0) put(top + 1, PINK_PETALS);
+        if (n % 13 == 0) {
+            column(base - 2 - n % 6, base, AMETHYST_BLOCK);
+            put(base - 3 - n % 6, SEA_LANTERN);
+        }
+    }
+
+    private double islandMask(int x, int z) {
+        int u = x >> 7, v = z >> 7;
+        double dx = (x & 127) - 53 - hash(u, v, 17) % 22;
+        double dz = (z & 127) - 53 - hash(u, v, 19) % 22;
+        return 1 - Math.hypot(dx / 34, dz / 26) + noise(x, z, 16) * .37;
+    }
+
+    private int islandHeight(int x, int z, double island) {
+        return FLOOR + 55 + hash(x >> 7, z >> 7, 20) % 16 + (int) (noise(x, z, 32) * 7 + island * 4);
+    }
+
     private int height(int x, int z) {
         int road = Math.min(axisDistance(x, 128), axisDistance(z, 128));
         int bank = Math.max(Math.abs(x), Math.abs(z)) - 108;
-        double ridges = noise(x, z, 64) * 0.76 + noise(x, z, 32) * 0.24;
-        double relief = Math.abs(ridges) * 36 + noise(x, z, 16) * 1.65 - 4;
-        int slope = Math.max(0, Math.min(road - 4, bank));
-        int rise = (int) Math.round(relief * Math.min(1, slope / 25.0));
-        return FLOOR + Math.clamp(rise, -3, slope);
+        double fade = smooth(Math.clamp(Math.min(road - 4, bank) / 29.0, 0, 1));
+        double fold = noise(x, z, 64) + noise(x, z, 32) * .34;
+        double detail = noise(x, z, 16);
+        double river = Math.abs(fold + .13 * detail);
+        double peak = Math.max(0, 1 - Math.hypot((x & 127) - 64, (z & 127) - 64) / 56);
+        double rise = switch (era) {
+            case PAST -> 11 + 39 * peak + Math.abs(fold) * 13 + detail * 5;
+            case FUTURE -> 4 * Math.round(1.2 + 6 * peak + 2.2 * fold + detail * 1.6);
+            default -> 7 + 18 * peak + Math.abs(fold) * 12 + detail * 3;
+        };
+        double valley = smooth(Math.clamp((river - .04) / .28, 0, 1));
+        return FLOOR + (int) Math.round(fade * (-8 + (rise + 8) * valley));
     }
 
     private static int axisDistance(int a, int step) {

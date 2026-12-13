@@ -39,7 +39,7 @@ final class EraMusic extends AbstractTickableSoundInstance {
     static void select(SelectMusicEvent event) {
         Minecraft client = Minecraft.getInstance();
         var sounds = client.getSoundManager();
-        Era city = client.level == null || client.player == null ? null : Era.city(client.level.dimension());
+        Era city = client.level == null || client.player == null ? null : Era.at(client.level.dimension());
         boolean audible = client.options.getSoundSourceVolume(SoundSource.MUSIC) > 0
                 && client.options.getSoundSourceVolume(SoundSource.MASTER) > 0;
         if (event.getMusic() == null || !audible) city = null;

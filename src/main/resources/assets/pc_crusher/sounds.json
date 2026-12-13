@@ -78,5 +78,21 @@
         "stream": true
       }
     ]
+  },
+  "music.era.bureau": {
+    "sounds": [
+      {
+        "name": "pc_crusher:music/era/bureau",
+        "stream": true
+      }
+    ]
+  },
+  "music.era.zero_hour": {
+    "sounds": [
+      {
+        "name": "pc_crusher:music/era/zero_hour",
+        "stream": true
+      }
+    ]
   }
 }

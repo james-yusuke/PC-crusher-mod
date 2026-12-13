@@ -38,10 +38,11 @@ public final class TimeTravel {
     private TimeTravel() {}
 
     public static void register(IEventBus modBus) {
-        for (Era era : new Era[] {Era.PAST, Era.FUTURE, Era.CONFLUENCE}) {
+        for (Era era : new Era[] {Era.PAST, Era.FUTURE, Era.CONFLUENCE, Era.BUREAU, Era.ZERO_HOUR}) {
             THEMES.put(era, SOUNDS.register("music.era." + era.key.location().getPath(), SoundEvent::createVariableRangeEvent));
         }
         SOUNDS.register(modBus);
+        Chronology.register(modBus);
         FEATURES.register("time_city", TimeCityFeature::new);
         FEATURES.register(modBus);
         NeoForge.EVENT_BUS.addListener(CitySite::load);
@@ -72,11 +73,12 @@ public final class TimeTravel {
                 }
                 continue;
             }
+            if (eligible && Chronology.visit(player)) continue;
             Era city = Era.city(level.dimension());
             if (city != null && eligible) {
                 int offset = CitySite.nearestPlaza(level, player.getBlockX());
                 if (player.blockPosition().closerThan(Era.PLAZA.offset(offset, 0, 0), 17)) {
-                    checkGates(player, city, offset);
+                    if (!Chronology.redGate(player, city, offset)) checkGates(player, city, offset);
                 }
             }
         }
@@ -113,7 +115,7 @@ public final class TimeTravel {
         var key = player.serverLevel().dimension();
         if (key == Level.OVERWORLD && (completed(player, "eclipse_king") || completed(player, "rush"))) {
             travel(player, Era.CONFLUENCE);
-        } else if (Era.city(key) != null) {
+        } else if (Era.at(key) != null) {
             travel(player, Era.HOME);
         } else {
             return;
@@ -128,7 +130,7 @@ public final class TimeTravel {
         return advancement != null && player.getAdvancements().getOrStartProgress(advancement).isDone();
     }
 
-    private static void travel(ServerPlayer player, Era destination) {
+    static void travel(ServerPlayer player, Era destination) {
         ServerLevel level = player.server.getLevel(destination.key);
         BlockPos arrival = level == null ? null : landing(level, destination);
         if (arrival == null) {
@@ -144,7 +146,12 @@ public final class TimeTravel {
         level.playSound(null, arrival, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.8F, 1.25F);
         if (destination == Era.HOME) {
             player.sendSystemMessage(Component.translatable("pc_crusher.time.returned"));
+        } else if (destination == Era.BUREAU || destination == Era.ZERO_HOUR) {
+            player.sendSystemMessage(Component.translatable("pc_crusher.time." + destination.key.location().getPath() + ".welcome"));
         } else {
+            if (destination != Era.CONFLUENCE) {
+                player.sendSystemMessage(Component.translatable("pc_crusher.time.red_gate"));
+            }
             var gates = destination.gates();
             player.sendSystemMessage(Component.translatable("pc_crusher.time.welcome", destination.title(),
                     gates.get(0).destination().title(), gates.get(1).destination().title()));
@@ -155,6 +162,8 @@ public final class TimeTravel {
         BlockPos center;
         if (destination == Era.HOME) {
             center = SpawnIsland.isEnabled(level) ? new BlockPos(0, SpawnIsland.SURFACE_Y + 1, 0) : level.getSharedSpawnPos();
+        } else if (destination == Era.BUREAU || destination == Era.ZERO_HOUR) {
+            center = Era.PLAZA.south(16);
         } else {
             center = CitySite.arrival(level);
         }
