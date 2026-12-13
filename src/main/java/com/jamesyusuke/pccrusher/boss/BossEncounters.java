@@ -3,6 +3,7 @@ package com.jamesyusuke.pccrusher.boss;
 import com.jamesyusuke.pccrusher.ExampleMod;
 import com.jamesyusuke.pccrusher.island.EncounterSpawn;
 import com.jamesyusuke.pccrusher.island.SpawnIsland;
+import com.jamesyusuke.pccrusher.time.TimeTravel;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
@@ -184,6 +185,9 @@ public final class BossEncounters {
         AdvancementHolder advancement = level.getServer().getAdvancements().get(id);
         if (advancement != null) {
             player.getAdvancements().award(advancement, "defeat");
+        }
+        if (kind == BossKind.ECLIPSE_KING && (arena == BossArena.ECLIPSE || arena == BossArena.RUSH)) {
+            TimeTravel.onVictory(player);
         }
         return firstClear;
     }

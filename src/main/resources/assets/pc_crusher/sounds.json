@@ -54,5 +54,29 @@
         "stream": true
       }
     ]
+  },
+  "music.era.past": {
+    "sounds": [
+      {
+        "name": "pc_crusher:music/era/past",
+        "stream": true
+      }
+    ]
+  },
+  "music.era.future": {
+    "sounds": [
+      {
+        "name": "pc_crusher:music/era/future",
+        "stream": true
+      }
+    ]
+  },
+  "music.era.confluence": {
+    "sounds": [
+      {
+        "name": "pc_crusher:music/era/confluence",
+        "stream": true
+      }
+    ]
   }
 }

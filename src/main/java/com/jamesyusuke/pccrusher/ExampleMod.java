@@ -3,6 +3,7 @@ package com.jamesyusuke.pccrusher;
 import org.slf4j.Logger;
 
 import com.jamesyusuke.pccrusher.island.SpawnIsland;
+import com.jamesyusuke.pccrusher.time.TimeTravel;
 import com.mojang.logging.LogUtils;
 
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -68,6 +69,7 @@ public class ExampleMod {
     // FML will recognize some parameter types like IEventBus or ModContainer and pass them in automatically.
     public ExampleMod(IEventBus modEventBus, ModContainer modContainer) {
         SpawnIsland.register(modEventBus);
+        TimeTravel.register(modEventBus);
 
         // Register the commonSetup method for modloading
         modEventBus.addListener(this::commonSetup);

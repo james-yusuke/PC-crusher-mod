@@ -1,0 +1,26 @@
+{
+  "type": "pc_crusher:confluence",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "pc_crusher:confluence",
+      "features": true,
+      "lakes": false,
+      "structure_overrides": [],
+      "layers": [
+        {
+          "height": 1,
+          "block": "minecraft:bedrock"
+        },
+        {
+          "height": 59,
+          "block": "minecraft:stone"
+        },
+        {
+          "height": 1,
+          "block": "minecraft:gravel"
+        }
+      ]
+    }
+  }
+}

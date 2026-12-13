@@ -1,0 +1,26 @@
+{
+  "type": "pc_crusher:past",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "pc_crusher:past",
+      "features": true,
+      "lakes": false,
+      "structure_overrides": [],
+      "layers": [
+        {
+          "height": 1,
+          "block": "minecraft:bedrock"
+        },
+        {
+          "height": 59,
+          "block": "minecraft:stone"
+        },
+        {
+          "height": 1,
+          "block": "minecraft:gravel"
+        }
+      ]
+    }
+  }
+}
