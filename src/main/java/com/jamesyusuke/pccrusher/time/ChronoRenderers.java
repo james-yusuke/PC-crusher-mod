@@ -2,6 +2,10 @@ package com.jamesyusuke.pccrusher.time;
 
 import com.jamesyusuke.pccrusher.ExampleMod;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import java.io.IOException;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelLayers;
@@ -30,6 +34,16 @@ final class ChronoRenderers {
 
     private static ResourceLocation texture(String name) {
         return ResourceLocation.fromNamespaceAndPath(ExampleMod.MODID, "textures/entity/time/" + name + ".png");
+    }
+
+    @SubscribeEvent
+    static void shaders(RegisterShadersEvent event) throws IOException {
+        var sky = ResourceLocation.fromNamespaceAndPath(ExampleMod.MODID, "midnight");
+        var land = ResourceLocation.fromNamespaceAndPath(ExampleMod.MODID, "fracture");
+        event.registerShader(new ShaderInstance(event.getResourceProvider(), sky, DefaultVertexFormat.POSITION),
+                shader -> CollapseScene.sky = shader);
+        event.registerShader(new ShaderInstance(event.getResourceProvider(), land, DefaultVertexFormat.BLOCK),
+                shader -> CollapseScene.terrain = shader);
     }
 
     @SubscribeEvent
@@ -71,6 +85,11 @@ final class ChronoRenderers {
                             LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, -1);
                 }
             });
+        }
+
+        @Override
+        protected float getFlipDegrees(Meridian entity) {
+            return 0;
         }
 
         @Override

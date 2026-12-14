@@ -61,7 +61,7 @@ final class EraMusic extends AbstractTickableSoundInstance {
 
     private static void stopTheme() {
         if (current != null) {
-            Minecraft.getInstance().getSoundManager().stop(current);
+            if (!current.isStopped()) Minecraft.getInstance().getSoundManager().stop(current);
             current = null;
         }
     }

@@ -105,7 +105,14 @@ final class MeridianModel extends HierarchicalModel<Meridian> {
 
     @Override
     public void setupAnim(Meridian boss, float swing, float amount, float time, float yaw, float pitch) {
-        for (var part : parts) part.resetPose();
+        for (var part : parts) {
+            part.resetPose();
+            part.visible = true;
+        }
+        if (boss.deathTime > 0) {
+            unravel(boss.deathTime + time - boss.tickCount);
+            return;
+        }
         float age = boss.animationTime(time - boss.tickCount);
         var spell = boss.spell();
         // Let the arms follow through on one strike before winding up the next.
@@ -154,6 +161,33 @@ final class MeridianModel extends HierarchicalModel<Meridian> {
             var tail = body.getChild("tail" + s);
             tail.xRot = .29F + .24F * Mth.cos(time * .13F + s) + strike * .66F;
             tail.zRot = -s * (.18F + .26F * charge);
+        }
+    }
+
+    private void unravel(float time) {
+        float recoil = Mth.sin(Mth.PI * Mth.clamp(time / 14, 0, 1));
+        float rise = (float) Mth.smoothstep(Mth.clamp(time / 36, 0, 1));
+        float fold = (float) Mth.smoothstep(Mth.clamp((time - 28) / 10, 0, 1));
+        var body = root.getChild("body");
+        body.y -= 9 * rise;
+        body.xRot = -.48F * recoil - .22F * rise;
+        body.getChild("head").xRot = -.55F * recoil + .65F * rise;
+        body.yRot = rise * rise * Mth.TWO_PI;
+        body.xScale = body.zScale = 1 - fold;
+        body.yScale = 1 - fold;
+        body.visible = fold < 1;
+        for (int s = -1; s <= 1; s += 2) {
+            var ring = root.getChild(s < 0 ? "outer" : "inner");
+            ring.y -= 8 * rise;
+            ring.zRot = s * time * time * .012F;
+            ring.xRot = s * rise * 1.25F;
+            ring.xScale = ring.yScale = 1 + .6F * rise - 1.6F * fold;
+            ring.visible = fold < 1;
+            var arm = body.getChild("arm" + s);
+            arm.zRot = s * (.3F + recoil + 1.48F * rise);
+            arm.xRot = -.5F * recoil;
+            arm.getChild("wrist").xRot = -.8F + rise;
+            body.getChild("tail" + s).xRot = .5F + .9F * rise;
         }
     }
 }

@@ -1,0 +1,9 @@
+{
+  "vertex": "pc_crusher:midnight",
+  "fragment": "pc_crusher:midnight",
+  "attributes": ["Position"],
+  "samplers": [],
+  "uniforms": [
+    {"name":"Phase","type":"float","count":4,"values":[0,0,0,0]}
+  ]
+}

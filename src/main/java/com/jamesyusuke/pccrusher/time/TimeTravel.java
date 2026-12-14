@@ -20,6 +20,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
@@ -35,6 +36,8 @@ public final class TimeTravel {
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, ExampleMod.MODID);
     static final Map<Era, Supplier<SoundEvent>> THEMES = new EnumMap<>(Era.class);
 
+    static final Supplier<SoundEvent> FINALE = SOUNDS.register("music.midnight", SoundEvent::createVariableRangeEvent);
+
     private TimeTravel() {}
 
     public static void register(IEventBus modBus) {
@@ -43,6 +46,7 @@ public final class TimeTravel {
         }
         SOUNDS.register(modBus);
         Chronology.register(modBus);
+        Finale.register(modBus);
         FEATURES.register("time_city", TimeCityFeature::new);
         FEATURES.register(modBus);
         NeoForge.EVENT_BUS.addListener(CitySite::load);
@@ -58,7 +62,7 @@ public final class TimeTravel {
 
     private static void tick(ServerTickEvent.Post event) {
         for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
-            if (player instanceof FakePlayer) {
+            if (player instanceof FakePlayer || Finale.tick(player)) {
                 continue;
             }
             ServerLevel level = player.serverLevel();
@@ -109,7 +113,7 @@ public final class TimeTravel {
     private static void useClock(PlayerInteractEvent.RightClickItem event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || player instanceof FakePlayer
                 || !event.getItemStack().is(Items.CLOCK) || player.isSpectator() || !player.isAlive()
-                || player.getPersistentData().contains(DEPARTURE)) {
+                || Finale.busy(player) || player.getPersistentData().contains(DEPARTURE)) {
             return;
         }
         var key = player.serverLevel().dimension();
@@ -145,6 +149,7 @@ public final class TimeTravel {
         player.resetFallDistance();
         level.playSound(null, arrival, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.8F, 1.25F);
         if (destination == Era.HOME) {
+            if (Finale.pending(player)) return;
             player.sendSystemMessage(Component.translatable("pc_crusher.time.returned"));
         } else if (destination == Era.BUREAU || destination == Era.ZERO_HOUR) {
             player.sendSystemMessage(Component.translatable("pc_crusher.time." + destination.key.location().getPath() + ".welcome"));
@@ -169,14 +174,25 @@ public final class TimeTravel {
         }
         // Load the destination before teleporting. Never overwrite edits to the plaza.
         level.getChunkAt(center);
-        for (BlockPos pos : BlockPos.withinManhattan(center, 6, 3, 6)) {
-            var floor = level.getBlockState(pos.below());
-            if (floor.isFaceSturdy(level, pos.below(), Direction.UP) && !floor.is(Blocks.MAGMA_BLOCK)
-                    && !floor.is(Blocks.CAMPFIRE) && !floor.is(Blocks.SOUL_CAMPFIRE)
-                    && level.isEmptyBlock(pos) && level.isEmptyBlock(pos.above()) && level.getWorldBorder().isWithinBounds(pos)) {
-                return pos.immutable();
+        int radius = destination == Era.HOME ? 16 : 6;
+        for (BlockPos pos : BlockPos.withinManhattan(center, radius, 3, radius)) {
+            if (safe(level, pos)) return pos.immutable();
+        }
+        if (destination == Era.HOME) {
+            // The original plaza can be built over. Try the surface without clearing any blocks.
+            for (BlockPos column : BlockPos.withinManhattan(center, 16, 0, 16)) {
+                BlockPos pos = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, column);
+                if (pos.getY() >= center.getY() - 16 && pos.getY() < level.getMaxBuildHeight() - 1
+                        && safe(level, pos)) return pos;
             }
         }
         return null;
+    }
+
+    private static boolean safe(ServerLevel level, BlockPos pos) {
+        var floor = level.getBlockState(pos.below());
+        return floor.isFaceSturdy(level, pos.below(), Direction.UP) && !floor.is(Blocks.MAGMA_BLOCK)
+                && !floor.is(Blocks.CAMPFIRE) && !floor.is(Blocks.SOUL_CAMPFIRE)
+                && level.isEmptyBlock(pos) && level.isEmptyBlock(pos.above()) && level.getWorldBorder().isWithinBounds(pos);
     }
 }

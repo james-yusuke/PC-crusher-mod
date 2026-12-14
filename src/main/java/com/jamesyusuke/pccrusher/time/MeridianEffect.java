@@ -19,7 +19,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 /** A single packet per telegraph or impact. The client builds the entire moving shape. */
 record MeridianEffect(Shape shape, int warningTicks) implements ParticleOptions {
     enum Shape implements StringRepresentable {
-        PORTAL, RAY, COLLAPSE, CROSS, DIAL, ECHO, WAVE;
+        PORTAL, RAY, COLLAPSE, CROSS, DIAL, ECHO, WAVE, SHATTER;
 
         @Override
         public String getSerializedName() {

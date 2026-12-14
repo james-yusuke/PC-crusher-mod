@@ -28,6 +28,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.projectile.ThrownEgg;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -105,17 +106,49 @@ final class Meridian extends Mob {
 
     @Override
     public void setHealth(float value) {
-        super.setHealth(getMaxHealth());
+        super.setHealth(level().isClientSide ? value : dead ? 0 : getMaxHealth());
     }
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (level() instanceof ServerLevel server && tickCount - lastDeflection >= 4) {
+        if (!(level() instanceof ServerLevel server) || isDeadOrDying()) return false;
+        // Vanilla eggs deliver a zero-damage thrown hit, even through our ordinary damage immunity.
+        if (server.dimension() == Era.ZERO_HOUR.key && source.getDirectEntity() instanceof ThrownEgg
+                && source.getEntity() instanceof ServerPlayer thrower) {
+            super.setHealth(0);
+            super.die(source);
+            if (!dead) { // A death listener vetoed this defeat.
+                super.setHealth(getMaxHealth());
+                return false;
+            }
+            bar.removeAllPlayers();
+            waves.clear();
+            past.clear();
+            repairFloor(server, server.getPlayers(p -> Chronology.ROOM.contains(p.position())));
+            Finale.begin(server, thrower);
+            show(server, SHATTER, emitter(), Vec3.ZERO, 0);
+            sound(server, position(), SoundEvents.GLASS_BREAK, .52F);
+            sound(server, position(), SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), .62F);
+            return true;
+        }
+        if (tickCount - lastDeflection >= 4) {
             lastDeflection = tickCount;
             server.sendParticles(ParticleTypes.REVERSE_PORTAL, getX(), getY() + 2, getZ(), 28, .7, 1, .7, .09);
             sound(server, position(), SoundEvents.AMETHYST_BLOCK_HIT, .9F);
         }
         return false;
+    }
+
+    @Override
+    protected void tickDeath() {
+        deathTime++;
+        if (!(level() instanceof ServerLevel server)) return;
+        if (deathTime == 22) sound(server, position(), SoundEvents.BELL_BLOCK, .53F);
+        if (deathTime == 38) {
+            server.sendParticles(ParticleTypes.END_ROD, getX(), getY() + 3, getZ(), 110, .4, .5, .4, .35);
+            sound(server, position(), SoundEvents.END_PORTAL_SPAWN, 1.3F);
+        }
+        if (deathTime >= Finale.DEATH_TICKS) remove(RemovalReason.KILLED);
     }
 
     @Override
@@ -133,7 +166,7 @@ final class Meridian extends Mob {
     public void tick() {
         setDeltaMovement(Vec3.ZERO);
         super.tick();
-        if (!(level() instanceof ServerLevel server) || server.dimension() != Era.ZERO_HOUR.key) return;
+        if (isDeadOrDying() || !(level() instanceof ServerLevel server) || server.dimension() != Era.ZERO_HOUR.key) return;
         if (!Chronology.ROOM.contains(position())) teleportTo(.5, 65.3, -5.5);
         List<ServerPlayer> viewers = server.getPlayers(p -> !p.isSpectator() && p.isAlive() && Chronology.ROOM.contains(p.position()));
         if (viewers.size() != bar.getPlayers().size() || !bar.getPlayers().containsAll(viewers)) {
@@ -291,8 +324,7 @@ final class Meridian extends Mob {
         }
     }
 
-    private void reverse(ServerLevel level, List<ServerPlayer> players) {
-        show(level, DIAL, CENTER, Vec3.ZERO, 0);
+    private static void repairFloor(ServerLevel level, List<ServerPlayer> players) {
         // Move occupants out of the recess before closing it. Never rewind inventories or the server clock.
         for (ServerPlayer p : players) {
             if (p.getY() >= 64 && p.getY() < 65 && horizontal(p.position(), CENTER) < 23) {
@@ -300,6 +332,11 @@ final class Meridian extends Mob {
             }
         }
         BrokenTiles.get(level).rewind(level);
+    }
+
+    private void reverse(ServerLevel level, List<ServerPlayer> players) {
+        show(level, DIAL, CENTER, Vec3.ZERO, 0);
+        repairFloor(level, players);
         warp(level, previous);
         sound(level, CENTER, SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), 1.3F);
         for (ServerPlayer p : players) {

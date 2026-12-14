@@ -1,4 +1,12 @@
 {
+  "music.midnight": {
+    "sounds": [
+      {
+        "name": "pc_crusher:music/midnight",
+        "stream": true
+      }
+    ]
+  },
   "music.boss.bulwark": {
     "sounds": [
       {

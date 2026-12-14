@@ -120,7 +120,7 @@ final class Chronology {
         if (!(event.getLevel() instanceof ServerLevel level) || level.getGameTime() % 5 != 0) return;
         boolean office = level.dimension() == Era.BUREAU.key;
         if (!office && level.dimension() != Era.ZERO_HOUR.key) return;
-        if (level.players().stream().noneMatch(p -> p.isAlive() && !p.isSpectator() && ROOM.contains(p.position()))) return;
+        if (level.players().stream().noneMatch(p -> p.isAlive() && !p.isSpectator() && !Finale.pending(p) && ROOM.contains(p.position()))) return;
         // A newly arrived player can be visible before the four central chunks accept entities.
         // Wait for every possible spawn/warp chunk so a hidden entity never counts as a vacancy.
         for (int x = -1; x <= 0; x++) {

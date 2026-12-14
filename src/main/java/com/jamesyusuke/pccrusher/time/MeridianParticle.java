@@ -44,6 +44,7 @@ final class MeridianParticle extends Particle {
             case CROSS, ECHO -> 11;
             case COLLAPSE, DIAL -> 15;
             case WAVE -> Meridian.WAVE_TICKS;
+            case SHATTER -> Finale.DEATH_TICKS;
         };
     }
 
@@ -79,6 +80,32 @@ final class MeridianParticle extends Particle {
             case DIAL -> reverse(b, pose, t);
             case ECHO -> echo(b, pose, t);
             case WAVE -> wave(b, pose, time, t);
+            case SHATTER -> shatter(b, pose, time);
+        }
+    }
+
+    private void shatter(Brush b, Matrix4f pose, float time) {
+        float rise = Mth.clamp(time / 36, 0, 1);
+        float breakaway = Mth.clamp((time - 36) / 16, 0, 1);
+        float r = 1.3F + 2.5F * Mth.sin(Mth.PI * rise) + 13 * breakaway;
+        pose.translate(0, 1.18F * rise, 0);
+        for (int i = 0; i < 3; i++) {
+            Matrix4f loop = new Matrix4f(pose).rotateY(i * 2.1F + rise * 5)
+                    .rotateZ(1.4F - rise + i * .24F).rotateY(time * .17F);
+            b.clock(loop, r, i == 1 ? CYAN : GOLD, 24);
+        }
+        for (int i = 0; i < 56; i++) {
+            float a = i * 2.4F + time * .05F;
+            float lift = (i % 11 - 5) * (.5F * Mth.sin(rise * Mth.PI) + breakaway);
+            Matrix4f shard = new Matrix4f(pose).rotateY(a).translate(r * (1 + i % 3 * .22F), lift, 0)
+                    .rotateZ(a + time * .08F);
+            b.crystal(shard, .12F, .24F + (i % 4) * .13F, i % 2 == 0 ? GOLD : CYAN);
+        }
+        float flash = Mth.clamp((time - 26) / 11, 0, 1) * (1 - breakaway);
+        if (flash > 0) {
+            Matrix4f column = new Matrix4f(pose).translate(0, -4, 0);
+            b.wall(column, flash * 1.24F, 32, b.tint(WHITE, .98F), b.tint(GOLD, 0));
+            b.wall(column, flash * 2, 42, b.tint(CYAN, .6F), b.tint(WHITE, 0));
         }
     }
 
