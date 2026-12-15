@@ -121,6 +121,7 @@ final class Meridian extends Mob {
                 super.setHealth(getMaxHealth());
                 return false;
             }
+            bar.setVisible(false);
             bar.removeAllPlayers();
             waves.clear();
             past.clear();
@@ -157,9 +158,16 @@ final class Meridian extends Mob {
     }
 
     @Override
-    public void remove(RemovalReason reason) {
+    public void stopSeenByPlayer(ServerPlayer player) {
+        bar.removePlayer(player);
+        super.stopSeenByPlayer(player);
+    }
+
+    @Override
+    public void onRemovedFromLevel() {
+        // Chunk unloads bypass remove(), and the old bar survives a dimension change on the HUD.
         bar.removeAllPlayers();
-        super.remove(reason);
+        super.onRemovedFromLevel();
     }
 
     @Override
@@ -168,7 +176,8 @@ final class Meridian extends Mob {
         super.tick();
         if (isDeadOrDying() || !(level() instanceof ServerLevel server) || server.dimension() != Era.ZERO_HOUR.key) return;
         if (!Chronology.ROOM.contains(position())) teleportTo(.5, 65.3, -5.5);
-        List<ServerPlayer> viewers = server.getPlayers(p -> !p.isSpectator() && p.isAlive() && Chronology.ROOM.contains(p.position()));
+        List<ServerPlayer> viewers = server.getPlayers(p -> !p.isSpectator() && p.isAlive()
+                && !Finale.pending(p) && Chronology.ROOM.contains(p.position()));
         if (viewers.size() != bar.getPlayers().size() || !bar.getPlayers().containsAll(viewers)) {
             syncViewers(viewers);
         }
